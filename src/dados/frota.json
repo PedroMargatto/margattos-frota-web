@@ -1,0 +1,150 @@
+{
+  "empresas": [
+    {
+      "empresaId": 10,
+      "nomeEmpresa": "Margatto's Transportes",
+      "email": "pedromargatto@gmail.com",
+      "senhaDemo": "25011977@",
+      "moeda": "BRL",
+      "veiculos": [
+        {
+          "id": 1,
+          "placa": "ABC-1D23",
+          "modelo": "VW Polo 1.0",
+          "ano": 2023,
+          "propulsao": "COMBUSTAO",
+          "status": "REVISADO",
+          "kmAtual": 32400,
+          "proximoKmRevisao": 40000,
+          "valorAquisicao": 88000,
+          "valorResidual": 22000,
+          "vidaUtilAnos": 5,
+          "dataAquisicao": "2023-03-10"
+        },
+        {
+          "id": 2,
+          "placa": "DEF-4E56",
+          "modelo": "Ford Ranger XLT",
+          "ano": 2024,
+          "propulsao": "COMBUSTAO",
+          "status": "EM_MANUTENCAO",
+          "kmAtual": 19850,
+          "proximoKmRevisao": 20000,
+          "valorAquisicao": 265000,
+          "valorResidual": 80000,
+          "vidaUtilAnos": 5,
+          "dataAquisicao": "2024-01-15"
+        },
+        {
+          "id": 3,
+          "placa": "GHI-7F89",
+          "modelo": "JAC iEV1200T Elétrico",
+          "ano": 2025,
+          "propulsao": "ELETRICO",
+          "status": "PRONTO",
+          "kmAtual": 11200,
+          "proximoKmRevisao": 20000,
+          "valorAquisicao": 340000,
+          "valorResidual": 70000,
+          "vidaUtilAnos": 5,
+          "dataAquisicao": "2025-02-01"
+        }
+      ],
+      "abastecimentos": [
+        {
+          "id": 101,
+          "veiculoId": 1,
+          "tipo": "GASOLINA",
+          "quantidade": 42.5,
+          "unidade": "L",
+          "valorTotal": 255.0,
+          "data": "2026-12-18"
+        },
+        {
+          "id": 102,
+          "veiculoId": 2,
+          "tipo": "DIESEL",
+          "quantidade": 65.0,
+          "unidade": "L",
+          "valorTotal": 396.5,
+          "data": "2026-12-20"
+        },
+        {
+          "id": 103,
+          "veiculoId": 3,
+          "tipo": "ELETRICA",
+          "quantidade": 98.0,
+          "unidade": "kWh",
+          "valorTotal": 88.2,
+          "data": "2026-12-22"
+        }
+      ],
+      "manutencoes": [
+        {
+          "id": 201,
+          "veiculoId": 2,
+          "categoria": "PECAS",
+          "descricao": "Pastilhas de freio e filtros",
+          "valorPecas": 1450.0,
+          "valorMaoObra": 650.0,
+          "data": "2026-12-21"
+        },
+        {
+          "id": 202,
+          "veiculoId": 1,
+          "categoria": "BATERIA",
+          "descricao": "Troca de bateria 60Ah",
+          "valorPecas": 520.0,
+          "valorMaoObra": 80.0,
+          "validadeBateria": "2028-12-10",
+          "data": "2026-12-10"
+        }
+      ]
+    },
+    {
+      "empresaId": 20,
+      "nomeEmpresa": "Atlântico Logística",
+      "email": "operacao@atlantico.pt",
+      "senhaDemo": "frota456",
+      "moeda": "EUR",
+      "veiculos": [
+        {
+          "id": 11,
+          "placa": "AA-12-BB",
+          "modelo": "Renault Kangoo E-Tech",
+          "ano": 2025,
+          "propulsao": "ELETRICO",
+          "status": "REVISADO",
+          "kmAtual": 8400,
+          "proximoKmRevisao": 15000,
+          "valorAquisicao": 36000,
+          "valorResidual": 10000,
+          "vidaUtilAnos": 5,
+          "dataAquisicao": "2025-05-01"
+        }
+      ],
+      "abastecimentos": [
+        {
+          "id": 301,
+          "veiculoId": 11,
+          "tipo": "ELETRICA",
+          "quantidade": 54.0,
+          "unidade": "kWh",
+          "valorTotal": 16.2,
+          "data": "2026-12-19"
+        }
+      ],
+      "manutencoes": [
+        {
+          "id": 401,
+          "veiculoId": 11,
+          "categoria": "PECAS",
+          "descricao": "Alinhamento e calibração",
+          "valorPecas": 40.0,
+          "valorMaoObra": 55.0,
+          "data": "2026-12-12"
+        }
+      ]
+    }
+  ]
+}
