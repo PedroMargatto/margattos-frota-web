@@ -144,19 +144,24 @@ function formatarMoeda(valor, moeda, taxaEur) {
 }
 
 export default function App() {
-  // Controla se a pessoa está na Vitrine Pública (false) ou na Área Logada (true)
   const [logado, setLogado] = useState(false);
+  const [modalLoginAberto, setModalLoginAberto] = useState(false);
+  const [destinoPosLogin, setDestinoPosLogin] = useState({
+    modulo: "dashboards",
+    aba: "dashboard",
+  });
+  const [usuarioLogin, setUsuarioLogin] = useState("gestor@margatto.com.br");
+  const [senhaLogin, setSenhaLogin] = useState("••••••••");
+  const [erroLogin, setErroLogin] = useState("");
 
-  // Estado da demonstração visual da página principal
   const [abaDemo, setAbaDemo] = useState("visao");
 
-  // Estados da Área Logada (o que construímos hoje)
   const [empresas] = useState(EMPRESAS_PADRAO);
   const [empresaId, setEmpresaId] = useState(EMPRESAS_PADRAO[0].id);
   const [moeda, setMoeda] = useState("BRL");
   const [taxaEur] = useState(0.16);
   const [periodoDashboard, setPeriodoDashboard] = useState("TODOS");
-  const [abaAtiva, setAbaAtiva] = useState("dashboard"); // "dashboard" | "relatorios"
+  const [abaAtiva, setAbaAtiva] = useState("dashboard");
   const [moduloAtivo, setModuloAtivo] = useState("dashboards");
   const [veiculoSelecionadoId, setVeiculoSelecionadoId] = useState(null);
   const [relatorioAtivo, setRelatorioAtivo] = useState("R01");
@@ -238,15 +243,28 @@ export default function App() {
     [frotaBase.pneus, empresaId, veiculoSelecionadoId]
   );
 
-  const entrarNoSistema = (moduloInicial = "dashboards", abaInicial = "dashboard") => {
-    setModuloAtivo(moduloInicial);
-    setAbaAtiva(abaInicial);
+  const solicitarAcessoSistema = (moduloInicial = "dashboards", abaInicial = "dashboard") => {
+    setDestinoPosLogin({ modulo: moduloInicial, aba: abaInicial });
+    setErroLogin("");
+    setModalLoginAberto(true);
+  };
+
+  const confirmarLogin = (e) => {
+    e.preventDefault();
+    if (!usuarioLogin.trim() || !senhaLogin.trim()) {
+      setErroLogin("Informe e-mail/usuário e senha para entrar.");
+      return;
+    }
+    setModuloAtivo(destinoPosLogin.modulo);
+    setAbaAtiva(destinoPosLogin.aba);
+    setModalLoginAberto(false);
     setLogado(true);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const sairParaHome = () => {
     setLogado(false);
+    setModalLoginAberto(false);
     setVeiculoSelecionadoId(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -273,6 +291,106 @@ export default function App() {
   const nomeDoVeiculo = (id) => {
     const v = mapaVeiculos[Number(id)];
     return v ? `${v.placa} — ${v.modelo}` : `Veículo #${id}`;
+  };
+
+  const renderModalLogin = () => {
+    if (!modalLoginAberto || logado) return null;
+
+    return (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Login da Empresa"
+        style={{
+          position: "fixed",
+          inset: 0,
+          background: "rgba(13, 27, 42, 0.65)",
+          display: "grid",
+          placeItems: "center",
+          padding: 16,
+          zIndex: 999,
+        }}
+        onClick={() => setModalLoginAberto(false)}
+      >
+        <form
+          className="panel"
+          style={{ width: "100%", maxWidth: 420 }}
+          onSubmit={confirmarLogin}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="dash-card-header">
+            <h2 style={{ margin: 0 }}>Entrar no Painel da Empresa</h2>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => setModalLoginAberto(false)}
+            >
+              Fechar
+            </button>
+          </div>
+
+          <p className="muted" style={{ marginBottom: 14 }}>
+            Confirme o acesso para abrir {empresaAtual.nome}.
+          </p>
+
+          <div style={{ display: "grid", gap: 12, marginBottom: 16 }}>
+            <label style={{ display: "grid", gap: 4, fontSize: "0.9rem", fontWeight: 600 }}>
+              Empresa
+              <select
+                value={empresaId}
+                onChange={(e) => setEmpresaId(Number(e.target.value))}
+                style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }}
+              >
+                {empresas.map((emp) => (
+                  <option key={emp.id} value={emp.id}>
+                    {emp.nome}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label style={{ display: "grid", gap: 4, fontSize: "0.9rem", fontWeight: 600 }}>
+              E-mail ou usuário
+              <input
+                type="text"
+                value={usuarioLogin}
+                onChange={(e) => setUsuarioLogin(e.target.value)}
+                style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }}
+              />
+            </label>
+
+            <label style={{ display: "grid", gap: 4, fontSize: "0.9rem", fontWeight: 600 }}>
+              Senha
+              <input
+                type="password"
+                value={senhaLogin}
+                onChange={(e) => setSenhaLogin(e.target.value)}
+                style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }}
+              />
+            </label>
+          </div>
+
+          {erroLogin && (
+            <p style={{ color: "#b91c1c", fontSize: "0.88rem", marginBottom: 12 }}>
+              {erroLogin}
+            </p>
+          )}
+
+          <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => setModalLoginAberto(false)}
+            >
+              Cancelar
+            </button>
+            <button type="submit" className="btn-primary">
+              Confirmar Login
+            </button>
+          </div>
+        </form>
+      </div>
+    );
   };
 
   const renderBarraFiltroVeiculos = () => (
@@ -552,9 +670,6 @@ export default function App() {
     );
   };
 
-  // =========================================================================
-  // 1) TELA PRINCIPAL PÚBLICA (ANTES DE LOGAR) — VITRINE DO SOFTWARE
-  // =========================================================================
   if (!logado) {
     return (
       <div className="app-shell">
@@ -592,14 +707,14 @@ export default function App() {
             <button
               type="button"
               className="btn-nav-link"
-              onClick={() => entrarNoSistema("dashboards", "relatorios")}
+              onClick={() => solicitarAcessoSistema("dashboards", "relatorios")}
             >
               Relatórios
             </button>
             <button
               type="button"
               className="btn-outline-sm"
-              onClick={() => entrarNoSistema("dashboards", "dashboard")}
+              onClick={() => solicitarAcessoSistema("dashboards", "dashboard")}
             >
               Entrar no Sistema
             </button>
@@ -618,7 +733,7 @@ export default function App() {
                 <button
                   type="button"
                   className="btn-primary"
-                  onClick={() => entrarNoSistema("dashboards", "dashboard")}
+                  onClick={() => solicitarAcessoSistema("dashboards", "dashboard")}
                 >
                   Acessar Painel da Empresa
                 </button>
@@ -753,7 +868,7 @@ export default function App() {
                     </div>
                     <p className="muted" style={{ textAlign: "center", fontSize: "0.82rem" }}>
                       {abaDemo === "pneus"
-                        ? "Clique em Entrar no Sistema para filtrar as trocas de pneus por carro."
+                        ? "Faça login para filtrar as trocas de pneus por carro."
                         : "Acompanhamento visual de desgaste e substituições."}
                     </p>
                   </div>
@@ -765,13 +880,18 @@ export default function App() {
                     <button
                       type="button"
                       className="btn-primary"
-                      onClick={() => entrarNoSistema(abaDemo === "pneus" ? "pneus" : abaDemo === "combustivel" ? "combustivel" : "dashboards", abaDemo === "relatorios" ? "relatorios" : "dashboard")}
+                      onClick={() =>
+                        solicitarAcessoSistema(
+                          abaDemo === "pneus" ? "pneus" : abaDemo === "combustivel" ? "combustivel" : "dashboards",
+                          abaDemo === "relatorios" ? "relatorios" : "dashboard"
+                        )
+                      }
                     >
                       Entrar no Sistema Agora
                     </button>
                   </div>
                   <p className="muted">
-                    Ao entrar, você acessa o painel operacional da empresa com filtro por veículo,
+                    Ao confirmar o login, você acessa o painel operacional da empresa com filtro por veículo,
                     módulos laterais ativos e catálogo completo de relatórios R01–R18.
                   </p>
                 </div>
@@ -812,7 +932,7 @@ export default function App() {
                   <button
                     type="button"
                     className="social-btn"
-                    onClick={() => entrarNoSistema("dashboards", "dashboard")}
+                    onClick={() => solicitarAcessoSistema("dashboards", "dashboard")}
                   >
                     Área da Empresa
                   </button>
@@ -831,13 +951,12 @@ export default function App() {
             <span>Versão Web · React + Vite</span>
           </div>
         </footer>
+
+        {renderModalLogin()}
       </div>
     );
   }
 
-  // =========================================================================
-  // 2) ÁREA LOGADA (DEPOIS DE LOGAR) — TUDO QUE CONSTRUÍMOS HOJE
-  // =========================================================================
   return (
     <div className="app-shell">
       <header className="topbar no-print">
