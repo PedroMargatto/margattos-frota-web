@@ -1,0 +1,18 @@
+{
+  "empresaId": "EMP-01",
+  "veiculos": [
+    {
+      "id": "VEI-01",
+      "placa": "ABC-1234",
+      "tipo": "leve",
+      "propulsao": "flex",
+      "capacidadeTanqueL": 55,
+      "valorAquisicao": 95000,
+      "valorResidual": 70000,
+      "depreciacaoPeriodo": 1200
+    }
+  ],
+  "lancamentos": [],
+  "manutencoes": [],
+  "conformidade": []
+}

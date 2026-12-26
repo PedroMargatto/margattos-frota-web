@@ -1,0 +1,20 @@
+export const CATALOGO_RELATORIOS = [
+  { codigo: "R01", frente: "Manutenção Preditiva", titulo: "Alertas de DTC e Saúde do Motor", freq: "Diário", fonte: "CAN/OBD + OS" },
+  { codigo: "R02", frente: "Manutenção Preditiva", titulo: "Preventiva vs. Corretiva", freq: "Mensal", fonte: "OS + Oficina" },
+  { codigo: "R03", frente: "Manutenção Preditiva", titulo: "Disponibilidade Mecânica (Uptime)", freq: "Mensal", fonte: "OS + Paradas" },
+  { codigo: "R04", frente: "Videotelemetria e Risco", titulo: "Fadiga, Distração e Score (0–100)", freq: "Diário/Semanal", fonte: "Câmera IA" },
+  { codigo: "R05", frente: "Videotelemetria e Risco", titulo: "Condução Agressiva", freq: "Semanal", fonte: "Acelerômetro + GPS" },
+  { codigo: "R06", frente: "Videotelemetria e Risco", titulo: "Dossiê e Reconstrução de Sinistros", freq: "Sob evento", fonte: "Vídeo + GPS + BO" },
+  { codigo: "R07", frente: "Videotelemetria e Risco", titulo: "Infrações, NIC, CNH e Toxicológico", freq: "Semanal/Mensal", fonte: "Detran + RH" },
+  { codigo: "R08", frente: "Eficiência Energética", titulo: "Ranking de Consumo e Marcha Lenta", freq: "Semanal", fonte: "Telemetria + Abast." },
+  { codigo: "R09", frente: "Eficiência Energética", titulo: "Auditoria de Abastecimento (Antifraude)", freq: "Semanal", fonte: "Cartão + GPS + Tanque" },
+  { codigo: "R10", frente: "Eficiência Energética", titulo: "Gestão EV / Híbridos (SoH, kWh)", freq: "Semanal/Mensal", fonte: "BMS / Carregador" },
+  { codigo: "R11", frente: "TCO e Financeiro", titulo: "CPK Consolidado por Placa", freq: "Mensal", fonte: "Custos + Depreciação" },
+  { codigo: "R12", frente: "TCO e Financeiro", titulo: "Curva de Renovação (Sweet Spot)", freq: "Trimestral", fonte: "FIPE + Contábil + OS" },
+  { codigo: "R13", frente: "TCO e Financeiro", titulo: "Gestão de Pneus e Recapagens", freq: "Mensal", fonte: "Borracharia + Sulcos" },
+  { codigo: "R14", frente: "TCO e Financeiro", titulo: "Depreciação Contábil e Residual", freq: "Mensal", fonte: "CPC / Plano de Contas" },
+  { codigo: "R15", frente: "Logística e ESG", titulo: "Aderência à Rota (Planejado vs. Real)", freq: "Diário/Semanal", fonte: "GPS + Roteirizador" },
+  { codigo: "R16", frente: "Logística e ESG", titulo: "Ociosidade e Utilização de Ativos", freq: "Mensal", fonte: "Agenda + Odómetro" },
+  { codigo: "R17", frente: "Logística e ESG", titulo: "Inventário de Emissões (CO₂)", freq: "Mensal/Trimestral", fonte: "Consumo + Fatores ESG" },
+  { codigo: "R18", frente: "Operação de Campo", titulo: "Retirada/Devolução e Checklist", freq: "Diário", fonte: "Pátio / App Motorista" }
+];
