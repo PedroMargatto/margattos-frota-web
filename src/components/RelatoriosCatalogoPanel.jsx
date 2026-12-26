@@ -1,33 +1,36 @@
 import React, { useMemo, useState } from "react";
-import {
-  montarDadosRelatorio,
-  exportarRelatorioCsv,
-} from "../services/exportarCsv";
+import { CATALOGO_R01_R18, gerarRelatorio } from "../services/geradorRelatorios";
+import { exportarRelatorioCsv } from "../services/exportarCsv";
 import "./relatoriosPreview.css";
 
 export default function RelatoriosCatalogoPanel({
   dao,
   empresaId,
   versaoDados,
+  moeda = "BRL",
 }) {
   const [codigoSelecionado, setCodigoSelecionado] = useState(null);
   const [filtro, setFiltro] = useState("");
   const [apenasFiltrados, setApenasFiltrados] = useState(true);
 
+  const moedaAtiva = moeda === "EUR" ? "EUR" : "BRL";
+
   const relatorios = useMemo(() => {
     void versaoDados;
-    return (
-      dao?.getCatalogoRelatorios?.() ||
-      dao?.listarCatalogoRelatorios?.() ||
-      []
-    );
-  }, [dao, versaoDados]);
+    const doDao =
+      dao?.getCatalogoRelatorios?.(empresaId) ||
+      dao?.listarCatalogoRelatorios?.(empresaId);
+    return Array.isArray(doDao) && doDao.length > 0 ? doDao : CATALOGO_R01_R18;
+  }, [dao, empresaId, versaoDados]);
 
   const preview = useMemo(() => {
     void versaoDados;
     if (!codigoSelecionado) return null;
-    return montarDadosRelatorio(codigoSelecionado, dao, empresaId);
-  }, [codigoSelecionado, dao, empresaId, versaoDados]);
+    return gerarRelatorio(codigoSelecionado, dao, {
+      empresaId,
+      moeda: moedaAtiva,
+    });
+  }, [codigoSelecionado, dao, empresaId, moedaAtiva, versaoDados]);
 
   const linhasFiltradas = useMemo(() => {
     if (!preview) return [];
@@ -90,9 +93,8 @@ export default function RelatoriosCatalogoPanel({
                 {preview.codigo} — {preview.titulo}
               </h3>
               <small>
-                Empresa #{preview.empresaId ?? "-"} • Gerado em{" "}
-                {preview.geradoEm} • Exibindo {linhasFiltradas.length} de{" "}
-                {preview.linhas.length} linha(s)
+                Empresa #{preview.empresaId ?? "-"} • Moeda {preview.moeda || moedaAtiva} •
+                Exibindo {linhasFiltradas.length} de {preview.linhas.length} linha(s)
               </small>
             </div>
 
