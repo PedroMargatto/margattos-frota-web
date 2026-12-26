@@ -144,13 +144,19 @@ function formatarMoeda(valor, moeda, taxaEur) {
 }
 
 export default function App() {
+  // Controla se a pessoa está na Vitrine Pública (false) ou na Área Logada (true)
+  const [logado, setLogado] = useState(false);
+
+  // Estado da demonstração visual da página principal
+  const [abaDemo, setAbaDemo] = useState("visao");
+
+  // Estados da Área Logada (o que construímos hoje)
   const [empresas] = useState(EMPRESAS_PADRAO);
   const [empresaId, setEmpresaId] = useState(EMPRESAS_PADRAO[0].id);
   const [moeda, setMoeda] = useState("BRL");
   const [taxaEur] = useState(0.16);
   const [periodoDashboard, setPeriodoDashboard] = useState("TODOS");
-  // "inicio" = página principal (Hero + KPIs + Frota) | "dashboard" | "relatorios"
-  const [abaAtiva, setAbaAtiva] = useState("inicio");
+  const [abaAtiva, setAbaAtiva] = useState("dashboard"); // "dashboard" | "relatorios"
   const [moduloAtivo, setModuloAtivo] = useState("dashboards");
   const [veiculoSelecionadoId, setVeiculoSelecionadoId] = useState(null);
   const [relatorioAtivo, setRelatorioAtivo] = useState("R01");
@@ -217,39 +223,33 @@ export default function App() {
     return daEmpresa.filter((item) => Number(item.veiculoId) === Number(veiculoSelecionadoId));
   };
 
-  const abastecimentosEmpresa = useMemo(
-    () => frotaBase.abastecimentos.filter((a) => Number(a.empresaId) === Number(empresaId)),
-    [frotaBase.abastecimentos, empresaId]
-  );
-  const manutencoesEmpresa = useMemo(
-    () => frotaBase.manutencoes.filter((m) => Number(m.empresaId) === Number(empresaId)),
-    [frotaBase.manutencoes, empresaId]
-  );
   const abastecimentosFiltrados = useMemo(
     () => filtrarPorVeiculo(frotaBase.abastecimentos),
     [frotaBase.abastecimentos, empresaId, veiculoSelecionadoId]
   );
+
   const manutencoesFiltradas = useMemo(
     () => filtrarPorVeiculo(frotaBase.manutencoes),
     [frotaBase.manutencoes, empresaId, veiculoSelecionadoId]
   );
+
   const pneusFiltrados = useMemo(
     () => filtrarPorVeiculo(frotaBase.pneus || []),
     [frotaBase.pneus, empresaId, veiculoSelecionadoId]
   );
 
-  const totalCombustivel = useMemo(
-    () => abastecimentosEmpresa.reduce((s, a) => s + Number(a.valorTotal || 0), 0),
-    [abastecimentosEmpresa]
-  );
-  const totalManutencao = useMemo(
-    () => manutencoesEmpresa.reduce((s, m) => s + Number(m.valorTotal || 0), 0),
-    [manutencoesEmpresa]
-  );
-  const kmTotal = useMemo(
-    () => veiculosEmpresa.reduce((s, v) => s + Number(v.kmAtual || 0), 0),
-    [veiculosEmpresa]
-  );
+  const entrarNoSistema = (moduloInicial = "dashboards", abaInicial = "dashboard") => {
+    setModuloAtivo(moduloInicial);
+    setAbaAtiva(abaInicial);
+    setLogado(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const sairParaHome = () => {
+    setLogado(false);
+    setVeiculoSelecionadoId(null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   const handleAbrirRelatorioDoDashboard = (codigo) => {
     setRelatorioAtivo(codigo || "R01");
@@ -309,13 +309,18 @@ export default function App() {
         <section className="panel" style={{ marginBottom: 18 }}>
           <div className="dash-card-header">
             <h2>Pneus Trocados {veiculoSelecionado ? `— ${veiculoSelecionado.placa}` : ""}</h2>
-            <button type="button" className="btn-outline-sm" onClick={() => handleAbrirRelatorioDoDashboard("R09")}>
+            <button
+              type="button"
+              className="btn-outline-sm"
+              onClick={() => handleAbrirRelatorioDoDashboard("R09")}
+            >
               Abrir R09
             </button>
           </div>
           {renderBarraFiltroVeiculos()}
           <p className="muted" style={{ marginBottom: 10 }}>
-            <strong>{pneusFiltrados.length}</strong> troca(s) · Total: <strong>{formatarMoeda(total, moeda, taxaEur)}</strong>
+            <strong>{pneusFiltrados.length}</strong> troca(s) · Total:{" "}
+            <strong>{formatarMoeda(total, moeda, taxaEur)}</strong>
           </p>
           <div className="table-wrap">
             <table>
@@ -330,16 +335,28 @@ export default function App() {
                 </tr>
               </thead>
               <tbody>
-                {pneusFiltrados.map((p) => (
-                  <tr key={p.id} style={{ cursor: "pointer" }} onClick={() => setVeiculoSelecionadoId(p.veiculoId)}>
-                    <td><strong>{nomeDoVeiculo(p.veiculoId)}</strong></td>
-                    <td>{p.data}</td>
-                    <td>{p.posicao}</td>
-                    <td>{p.marca} · {p.medida}</td>
-                    <td>{Number(p.kmTroca || 0).toLocaleString("pt-BR")} km</td>
-                    <td>{formatarMoeda(p.valorTotal, moeda, taxaEur)}</td>
+                {pneusFiltrados.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="muted">
+                      Nenhuma troca de pneu registrada para este filtro.
+                    </td>
                   </tr>
-                ))}
+                ) : (
+                  pneusFiltrados.map((p) => (
+                    <tr
+                      key={p.id}
+                      style={{ cursor: "pointer" }}
+                      onClick={() => setVeiculoSelecionadoId(p.veiculoId)}
+                    >
+                      <td><strong>{nomeDoVeiculo(p.veiculoId)}</strong></td>
+                      <td>{p.data}</td>
+                      <td>{p.posicao}</td>
+                      <td>{p.marca} · {p.medida}</td>
+                      <td>{Number(p.kmTroca || 0).toLocaleString("pt-BR")} km</td>
+                      <td>{formatarMoeda(p.valorTotal, moeda, taxaEur)}</td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -353,13 +370,18 @@ export default function App() {
         <section className="panel" style={{ marginBottom: 18 }}>
           <div className="dash-card-header">
             <h2>Combustível {veiculoSelecionado ? `— ${veiculoSelecionado.placa}` : ""}</h2>
-            <button type="button" className="btn-outline-sm" onClick={() => handleAbrirRelatorioDoDashboard("R15")}>
+            <button
+              type="button"
+              className="btn-outline-sm"
+              onClick={() => handleAbrirRelatorioDoDashboard("R15")}
+            >
               Abrir R15
             </button>
           </div>
           {renderBarraFiltroVeiculos()}
           <p className="muted" style={{ marginBottom: 10 }}>
-            <strong>{abastecimentosFiltrados.length}</strong> abastecimento(s) · Total: <strong>{formatarMoeda(total, moeda, taxaEur)}</strong>
+            <strong>{abastecimentosFiltrados.length}</strong> abastecimento(s) · Total:{" "}
+            <strong>{formatarMoeda(total, moeda, taxaEur)}</strong>
           </p>
           <div className="table-wrap">
             <table>
@@ -373,15 +395,27 @@ export default function App() {
                 </tr>
               </thead>
               <tbody>
-                {abastecimentosFiltrados.map((a) => (
-                  <tr key={a.id} style={{ cursor: "pointer" }} onClick={() => setVeiculoSelecionadoId(a.veiculoId)}>
-                    <td><strong>{nomeDoVeiculo(a.veiculoId)}</strong></td>
-                    <td>{a.data}</td>
-                    <td>{a.tipo}</td>
-                    <td>{a.quantidade}</td>
-                    <td>{formatarMoeda(a.valorTotal, moeda, taxaEur)}</td>
+                {abastecimentosFiltrados.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="muted">
+                      Nenhum abastecimento encontrado para este filtro.
+                    </td>
                   </tr>
-                ))}
+                ) : (
+                  abastecimentosFiltrados.map((a) => (
+                    <tr
+                      key={a.id}
+                      style={{ cursor: "pointer" }}
+                      onClick={() => setVeiculoSelecionadoId(a.veiculoId)}
+                    >
+                      <td><strong>{nomeDoVeiculo(a.veiculoId)}</strong></td>
+                      <td>{a.data}</td>
+                      <td>{a.tipo}</td>
+                      <td>{a.quantidade}</td>
+                      <td>{formatarMoeda(a.valorTotal, moeda, taxaEur)}</td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
@@ -395,13 +429,18 @@ export default function App() {
         <section className="panel" style={{ marginBottom: 18 }}>
           <div className="dash-card-header">
             <h2>Manutenção {veiculoSelecionado ? `— ${veiculoSelecionado.placa}` : ""}</h2>
-            <button type="button" className="btn-outline-sm" onClick={() => handleAbrirRelatorioDoDashboard("R10")}>
+            <button
+              type="button"
+              className="btn-outline-sm"
+              onClick={() => handleAbrirRelatorioDoDashboard("R10")}
+            >
               Abrir R10
             </button>
           </div>
           {renderBarraFiltroVeiculos()}
           <p className="muted" style={{ marginBottom: 10 }}>
-            <strong>{manutencoesFiltradas.length}</strong> ordem(ns) · Total: <strong>{formatarMoeda(total, moeda, taxaEur)}</strong>
+            <strong>{manutencoesFiltradas.length}</strong> ordem(ns) · Total:{" "}
+            <strong>{formatarMoeda(total, moeda, taxaEur)}</strong>
           </p>
           <div className="table-wrap">
             <table>
@@ -414,14 +453,80 @@ export default function App() {
                 </tr>
               </thead>
               <tbody>
-                {manutencoesFiltradas.map((m) => (
-                  <tr key={m.id} style={{ cursor: "pointer" }} onClick={() => setVeiculoSelecionadoId(m.veiculoId)}>
-                    <td><strong>{nomeDoVeiculo(m.veiculoId)}</strong></td>
-                    <td>{m.data}</td>
-                    <td>{m.descricao}</td>
-                    <td>{formatarMoeda(m.valorTotal, moeda, taxaEur)}</td>
+                {manutencoesFiltradas.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="muted">
+                      Nenhuma manutenção encontrada para este filtro.
+                    </td>
                   </tr>
-                ))}
+                ) : (
+                  manutencoesFiltradas.map((m) => (
+                    <tr
+                      key={m.id}
+                      style={{ cursor: "pointer" }}
+                      onClick={() => setVeiculoSelecionadoId(m.veiculoId)}
+                    >
+                      <td><strong>{nomeDoVeiculo(m.veiculoId)}</strong></td>
+                      <td>{m.data}</td>
+                      <td>{m.descricao}</td>
+                      <td>{formatarMoeda(m.valorTotal, moeda, taxaEur)}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      );
+    }
+
+    if (moduloAtivo === "veiculos" || moduloAtivo === "disponibilidade") {
+      return (
+        <section className="panel" style={{ marginBottom: 18 }}>
+          <div className="dash-card-header">
+            <h2>{moduloMeta.label}</h2>
+            <button
+              type="button"
+              className="btn-outline-sm"
+              onClick={() => handleAbrirRelatorioDoDashboard(moduloMeta.relatorio)}
+            >
+              Abrir {moduloMeta.relatorio}
+            </button>
+          </div>
+          <p className="muted" style={{ marginBottom: 12 }}>
+            Clique em um veículo para filtrar Pneus, Combustível e Manutenção por ele.
+          </p>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Placa</th>
+                  <th>Modelo</th>
+                  <th>Status</th>
+                  <th>KM Atual</th>
+                  <th>Revisão</th>
+                </tr>
+              </thead>
+              <tbody>
+                {veiculosEmpresa.map((v) => {
+                  const ativo = Number(veiculoSelecionadoId) === Number(v.id);
+                  return (
+                    <tr
+                      key={v.id}
+                      style={{
+                        cursor: "pointer",
+                        background: ativo ? "#e8f1fb" : undefined,
+                      }}
+                      onClick={() => setVeiculoSelecionadoId(ativo ? null : v.id)}
+                    >
+                      <td><strong>{v.placa}</strong></td>
+                      <td>{v.modelo}</td>
+                      <td>{v.status}</td>
+                      <td>{Number(v.kmAtual || 0).toLocaleString("pt-BR")} km</td>
+                      <td>{v.revisaoPendente ? "Pendente" : "Em dia"}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -433,7 +538,11 @@ export default function App() {
       <section className="panel" style={{ marginBottom: 18 }}>
         <div className="dash-card-header">
           <h2>{moduloMeta.label} {veiculoSelecionado ? `— ${veiculoSelecionado.placa}` : ""}</h2>
-          <button type="button" className="btn-outline-sm" onClick={() => handleAbrirRelatorioDoDashboard(moduloMeta.relatorio)}>
+          <button
+            type="button"
+            className="btn-outline-sm"
+            onClick={() => handleAbrirRelatorioDoDashboard(moduloMeta.relatorio)}
+          >
             Abrir {moduloMeta.relatorio}
           </button>
         </div>
@@ -443,22 +552,318 @@ export default function App() {
     );
   };
 
+  // =========================================================================
+  // 1) TELA PRINCIPAL PÚBLICA (ANTES DE LOGAR) — VITRINE DO SOFTWARE
+  // =========================================================================
+  if (!logado) {
+    return (
+      <div className="app-shell">
+        <header>
+          <div className="logo">
+            <div className="logo-icon">M</div>
+            <div>
+              MARGATTO&apos;S<span>FROTAS</span>
+            </div>
+          </div>
+
+          <nav aria-label="Navegação do site">
+            <button type="button" className="active" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>
+              Início
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                document.getElementById("demonstracao-bi")?.scrollIntoView({ behavior: "smooth" });
+              }}
+            >
+              Recursos
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                document.getElementById("rodape-institucional")?.scrollIntoView({ behavior: "smooth" });
+              }}
+            >
+              Sobre
+            </button>
+          </nav>
+
+          <div className="header-actions">
+            <button
+              type="button"
+              className="btn-nav-link"
+              onClick={() => entrarNoSistema("dashboards", "relatorios")}
+            >
+              Relatórios
+            </button>
+            <button
+              type="button"
+              className="btn-outline-sm"
+              onClick={() => entrarNoSistema("dashboards", "dashboard")}
+            >
+              Entrar no Sistema
+            </button>
+          </div>
+        </header>
+
+        <main>
+          <section className="hero">
+            <div>
+              <h1>Gestão completa de frotas, custos e indicadores BI</h1>
+              <p>
+                Controle veículos, abastecimentos, manutenções preventivas, pneus e
+                relatórios gerenciais R01–R18 em uma única plataforma empresarial.
+              </p>
+              <div className="hero-buttons">
+                <button
+                  type="button"
+                  className="btn-primary"
+                  onClick={() => entrarNoSistema("dashboards", "dashboard")}
+                >
+                  Acessar Painel da Empresa
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => {
+                    document.getElementById("demonstracao-bi")?.scrollIntoView({ behavior: "smooth" });
+                  }}
+                >
+                  Ver Demonstração
+                </button>
+              </div>
+            </div>
+            <div className="hero-visual">
+              <img
+                src="https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?auto=format&fit=crop&w=900&q=80"
+                alt="Frota de veículos comerciais"
+              />
+            </div>
+          </section>
+
+          <section className="metrics-grid">
+            <div className="metric-card">
+              <h3>Veículos &amp; Frota</h3>
+              <div className="big-value">R01–R02</div>
+              <p className="muted">Cadastro, quilometragem, disponibilidade e status em tempo real.</p>
+            </div>
+            <div className="metric-card">
+              <h3>Combustível &amp; Energia</h3>
+              <div className="big-value">R15</div>
+              <p className="muted">Acompanhe gasolina, diesel e elétrica identificando qual carro usou.</p>
+            </div>
+            <div className="metric-card">
+              <h3>Manutenção &amp; OS</h3>
+              <div className="big-value">R10</div>
+              <p className="muted">Revisões preventivas, corretivas e histórico de custos por placa.</p>
+            </div>
+            <div className="metric-card">
+              <h3>Pneus &amp; Recapagem</h3>
+              <div className="big-value">R09</div>
+              <p className="muted">Controle de posição por eixo, trocas e vida útil dos pneus.</p>
+            </div>
+          </section>
+
+          <section id="demonstracao-bi" className="dashboard-showcase">
+            <div className="dashboard-showcase-header">
+              <h2>O que existe dentro da plataforma</h2>
+              <span className="demo-badge">Visão demonstrativa</span>
+            </div>
+
+            <div className="dash-shell">
+              <div className="dash-sidebar">
+                <div className="dash-sidebar-title">Módulos do Software</div>
+                <button
+                  type="button"
+                  className={`dash-side-btn ${abaDemo === "visao" ? "active" : ""}`}
+                  onClick={() => setAbaDemo("visao")}
+                >
+                  <span>Visão Geral &amp; Custos</span>
+                  <span>›</span>
+                </button>
+                <button
+                  type="button"
+                  className={`dash-side-btn ${abaDemo === "pneus" ? "active" : ""}`}
+                  onClick={() => setAbaDemo("pneus")}
+                >
+                  <span>Controle de Pneus</span>
+                  <span>›</span>
+                </button>
+                <button
+                  type="button"
+                  className={`dash-side-btn ${abaDemo === "combustivel" ? "active" : ""}`}
+                  onClick={() => setAbaDemo("combustivel")}
+                >
+                  <span>Combustível &amp; Consumo</span>
+                  <span>›</span>
+                </button>
+                <button
+                  type="button"
+                  className={`dash-side-btn ${abaDemo === "relatorios" ? "active" : ""}`}
+                  onClick={() => setAbaDemo("relatorios")}
+                >
+                  <span>Relatórios R01–R18</span>
+                  <span>›</span>
+                </button>
+              </div>
+
+              <div className="dash-main">
+                <div className="dash-top-kpis">
+                  <div className="dash-card">
+                    <div className="dash-card-header">
+                      <h4>Composição de Custos da Frota (Exemplo)</h4>
+                    </div>
+                    <div className="dash-donut-wrap">
+                      <div className="dash-donut">
+                        <div className="dash-donut-inner">
+                          100%<br />Auditado
+                        </div>
+                      </div>
+                      <div className="dash-legend">
+                        <div className="dash-legend-row">
+                          <span><i className="dash-dot" style={{ background: "#0f766e" }} />Combustível</span>
+                          <strong>66,5%</strong>
+                        </div>
+                        <div className="dash-legend-row">
+                          <span><i className="dash-dot" style={{ background: "#2563eb" }} />Manutenção</span>
+                          <strong>18,0%</strong>
+                        </div>
+                        <div className="dash-legend-row">
+                          <span><i className="dash-dot" style={{ background: "#60a5fa" }} />Pneus</span>
+                          <strong>10,5%</strong>
+                        </div>
+                        <div className="dash-legend-row">
+                          <span><i className="dash-dot" style={{ background: "#cbd5e1" }} />Outros</span>
+                          <strong>5,0%</strong>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="dash-card">
+                    <div className="dash-card-header">
+                      <h4>Mapa de Pneus por Eixo</h4>
+                    </div>
+                    <div className="tires-grid">
+                      <div className="tire-box tire-ok">DE</div>
+                      <div className="tire-box tire-ok">DD</div>
+                      <div className="tire-box tire-warn">TE</div>
+                      <div className="tire-box tire-ok">TD</div>
+                      <div className="tire-box tire-spare">EST</div>
+                    </div>
+                    <p className="muted" style={{ textAlign: "center", fontSize: "0.82rem" }}>
+                      {abaDemo === "pneus"
+                        ? "Clique em Entrar no Sistema para filtrar as trocas de pneus por carro."
+                        : "Acompanhamento visual de desgaste e substituições."}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="dash-card">
+                  <div className="dash-card-header">
+                    <h4>Pronto para gerenciar sua frota?</h4>
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      onClick={() => entrarNoSistema(abaDemo === "pneus" ? "pneus" : abaDemo === "combustivel" ? "combustivel" : "dashboards", abaDemo === "relatorios" ? "relatorios" : "dashboard")}
+                    >
+                      Entrar no Sistema Agora
+                    </button>
+                  </div>
+                  <p className="muted">
+                    Ao entrar, você acessa o painel operacional da empresa com filtro por veículo,
+                    módulos laterais ativos e catálogo completo de relatórios R01–R18.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </section>
+        </main>
+
+        <footer id="rodape-institucional" className="site-footer">
+          <div className="footer-grid">
+            <div className="footer-brand">
+              <strong style={{ color: "#ffffff", fontSize: "1.1rem" }}>MARGATTO&apos;S FROTAS</strong>
+              <p>
+                Margatto Consultoria e Assessoria Empresarial Ltda. Solução integrada para
+                gestão operacional, financeira e analítica de frotas.
+              </p>
+            </div>
+            <div className="footer-col">
+              <h4>Plataforma</h4>
+              <ul>
+                <li><a href="#demonstracao-bi">Visão Geral</a></li>
+                <li><a href="#demonstracao-bi">Dashboard BI</a></li>
+                <li><a href="#demonstracao-bi">Relatórios R01–R18</a></li>
+              </ul>
+            </div>
+            <div className="footer-col">
+              <h4>Operação</h4>
+              <ul>
+                <li><a href="#demonstracao-bi">Veículos</a></li>
+                <li><a href="#demonstracao-bi">Combustível</a></li>
+                <li><a href="#demonstracao-bi">Manutenção e Pneus</a></li>
+              </ul>
+            </div>
+            <div className="footer-col">
+              <h4>Acesso</h4>
+              <ul>
+                <li>
+                  <button
+                    type="button"
+                    className="social-btn"
+                    onClick={() => entrarNoSistema("dashboards", "dashboard")}
+                  >
+                    Área da Empresa
+                  </button>
+                </li>
+              </ul>
+            </div>
+            <div className="footer-col">
+              <h4>Contato</h4>
+              <ul>
+                <li><span style={{ fontSize: "0.88rem", color: "#9fb3c8" }}>Uberaba — MG</span></li>
+              </ul>
+            </div>
+          </div>
+          <div className="footer-bottom">
+            <span>© 2026 Margatto&apos;s Frotas. Todos os direitos reservados.</span>
+            <span>Versão Web · React + Vite</span>
+          </div>
+        </footer>
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // 2) ÁREA LOGADA (DEPOIS DE LOGAR) — TUDO QUE CONSTRUÍMOS HOJE
+  // =========================================================================
   return (
     <div className="app-shell">
       <header className="topbar no-print">
-        <div className="brand" style={{ cursor: "pointer" }} onClick={() => setAbaAtiva("inicio")}>
+        <div
+          className="brand"
+          style={{ cursor: "pointer" }}
+          onClick={sairParaHome}
+          title="Voltar para a página principal"
+        >
           <strong>MARGATTO&apos;S FROTAS</strong>
           <span>Gestão Operacional e BI</span>
         </div>
 
         <nav className="nav-acoes" aria-label="Navegação principal">
-          <button type="button" className={abaAtiva === "inicio" ? "ativo" : ""} onClick={() => setAbaAtiva("inicio")}>
-            Início
-          </button>
-          <button type="button" className={abaAtiva === "dashboard" ? "ativo" : ""} onClick={() => setAbaAtiva("dashboard")}>
+          <button
+            type="button"
+            className={abaAtiva === "dashboard" ? "ativo" : ""}
+            onClick={() => setAbaAtiva("dashboard")}
+          >
             Dashboard
           </button>
-          <button type="button" className={abaAtiva === "relatorios" ? "ativo" : ""} onClick={() => setAbaAtiva("relatorios")}>
+          <button
+            type="button"
+            className={abaAtiva === "relatorios" ? "ativo" : ""}
+            onClick={() => setAbaAtiva("relatorios")}
+          >
             Relatórios (R01–R18)
           </button>
 
@@ -477,118 +882,26 @@ export default function App() {
             ))}
           </select>
 
-          <button type="button" onClick={() => setMoeda((prev) => (prev === "BRL" ? "EUR" : "BRL"))}>
+          <button
+            type="button"
+            onClick={() => setMoeda((prev) => (prev === "BRL" ? "EUR" : "BRL"))}
+          >
             {moeda}
+          </button>
+
+          <button
+            type="button"
+            className="btn-outline-sm"
+            onClick={sairParaHome}
+          >
+            Sair
           </button>
         </nav>
       </header>
 
       <main className="conteudo-principal">
-        {carregando && <p className="aviso-carregando">Carregando base da frota...</p>}
-
-        {abaAtiva === "inicio" && (
-          <>
-            <section className="hero">
-              <div>
-                <h1>Gestão inteligente de frotas, custos e indicadores</h1>
-                <p>
-                  Acompanhe {empresaAtual.nome} com visão consolidada de veículos, abastecimentos,
-                  manutenções, pneus e relatórios R01–R18.
-                </p>
-                <div className="hero-buttons">
-                  <button
-                    type="button"
-                    className="btn-primary"
-                    onClick={() => {
-                      setModuloAtivo("dashboards");
-                      setAbaAtiva("dashboard");
-                    }}
-                  >
-                    Abrir Dashboard Interativo
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    onClick={() => setAbaAtiva("relatorios")}
-                  >
-                    Ver Relatórios (R01–R18)
-                  </button>
-                </div>
-              </div>
-              <div className="hero-visual">
-                <img
-                  src="https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?auto=format&fit=crop&w=900&q=80"
-                  alt="Frota de caminhões em operação"
-                />
-              </div>
-            </section>
-
-            <section className="metrics-grid" style={{ marginBottom: 24 }}>
-              <div className="metric-card">
-                <h3>Veículos na frota</h3>
-                <div className="big-value">{veiculosEmpresa.length}</div>
-                <p className="muted">{kmTotal.toLocaleString("pt-BR")} km acumulados</p>
-              </div>
-              <div className="metric-card">
-                <h3>Combustível</h3>
-                <div className="big-value">{formatarMoeda(totalCombustivel, moeda, taxaEur)}</div>
-                <p className="muted">{abastecimentosEmpresa.length} abastecimento(s)</p>
-              </div>
-              <div className="metric-card">
-                <h3>Manutenção</h3>
-                <div className="big-value">{formatarMoeda(totalManutencao, moeda, taxaEur)}</div>
-                <p className="muted">{manutencoesEmpresa.length} ordem(ns) registrada(s)</p>
-              </div>
-            </section>
-
-            <section className="panel">
-              <div className="dash-card-header">
-                <h2>Frota da Empresa</h2>
-                <button
-                  type="button"
-                  className="btn-outline-sm"
-                  onClick={() => {
-                    setModuloAtivo("veiculos");
-                    setAbaAtiva("dashboard");
-                  }}
-                >
-                  Filtrar no Dashboard
-                </button>
-              </div>
-              <div className="table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Placa</th>
-                      <th>Modelo</th>
-                      <th>Status</th>
-                      <th>KM Atual</th>
-                      <th>Revisão</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {veiculosEmpresa.map((v) => (
-                      <tr
-                        key={v.id}
-                        style={{ cursor: "pointer" }}
-                        onClick={() => {
-                          setVeiculoSelecionadoId(v.id);
-                          setModuloAtivo("combustivel");
-                          setAbaAtiva("dashboard");
-                        }}
-                      >
-                        <td><strong>{v.placa}</strong></td>
-                        <td>{v.modelo}</td>
-                        <td>{v.status}</td>
-                        <td>{Number(v.kmAtual || 0).toLocaleString("pt-BR")} km</td>
-                        <td>{v.revisaoPendente ? "Pendente" : "Em dia"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          </>
+        {carregando && (
+          <p className="aviso-carregando">Carregando base da frota...</p>
         )}
 
         {abaAtiva === "dashboard" && (
