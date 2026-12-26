@@ -1,119 +1,180 @@
-import { useMemo, useState } from "react";
-import { CATALOGO_RELATORIOS } from "../data/relatoriosCatalogo.js";
-import { exportarRelatorioCsv } from "../services/exportarCsv.js";
+import React, { useMemo, useState } from "react";
+import { CATALOGO_R01_R18, gerarRelatorio } from "../services/geradorRelatorios";
+import { exportarRelatorioCsv } from "../services/exportarCsv";
+import "./relatoriosPreview.css";
 
-export default function RelatoriosCatalogoPanel({ dao }) {
-  const [frente, setFrente] = useState("TODAS");
-  const [codigoSelecionado, setCodigoSelecionado] = useState("R09");
-  const [filtros, setFiltros] = useState({
-    tipoVeiculo: "TODOS",
-    motoristaId: "TODOS",
-    origem: "TODOS"
-  });
+export default function RelatoriosCatalogoPanel({
+  dao,
+  empresaId,
+  versaoDados,
+  moeda = "BRL",
+}) {
+  const [codigoSelecionado, setCodigoSelecionado] = useState(null);
+  const [filtro, setFiltro] = useState("");
+  const [apenasFiltrados, setApenasFiltrados] = useState(true);
 
-  const frentes = useMemo(
-    () => ["TODAS", ...new Set(CATALOGO_RELATORIOS.map((r) => r.frente))],
-    []
-  );
+  const moedaAtiva = moeda === "EUR" ? "EUR" : "BRL";
 
-  const relatoriosFiltrados = useMemo(() => {
-    if (frente === "TODAS") return CATALOGO_RELATORIOS;
-    return CATALOGO_RELATORIOS.filter((r) => r.frente === frente);
-  }, [frente]);
+  const relatorios = useMemo(() => {
+    void versaoDados;
+    const doDao =
+      dao?.getCatalogoRelatorios?.(empresaId) ||
+      dao?.listarCatalogoRelatorios?.(empresaId);
+    return Array.isArray(doDao) && doDao.length > 0 ? doDao : CATALOGO_R01_R18;
+  }, [dao, empresaId, versaoDados]);
 
-  const metaAtual =
-    CATALOGO_RELATORIOS.find((r) => r.codigo === codigoSelecionado) ?? CATALOGO_RELATORIOS[0];
+  const preview = useMemo(() => {
+    void versaoDados;
+    if (!codigoSelecionado) return null;
+    return gerarRelatorio(codigoSelecionado, dao, {
+      empresaId,
+      moeda: moedaAtiva,
+    });
+  }, [codigoSelecionado, dao, empresaId, moedaAtiva, versaoDados]);
 
-  const linhas = useMemo(() => {
-    if (!dao) return [];
-    return dao.gerarLinhasRelatorio(metaAtual.codigo, filtros) ?? [];
-  }, [dao, metaAtual.codigo, filtros]);
+  const linhasFiltradas = useMemo(() => {
+    if (!preview) return [];
+    const termo = filtro.trim().toLowerCase();
+    if (!termo) return preview.linhas;
 
-  const colunas = linhas.length > 0 ? Object.keys(linhas[0]) : [];
+    return preview.linhas.filter((linha) =>
+      linha.some((celula) =>
+        String(celula ?? "").toLowerCase().includes(termo)
+      )
+    );
+  }, [preview, filtro]);
+
+  const linhasParaExportar = useMemo(() => {
+    if (!preview) return [];
+    return apenasFiltrados ? linhasFiltradas : preview.linhas;
+  }, [preview, apenasFiltrados, linhasFiltradas]);
+
+  function handleAbrirRelatorio(codigo) {
+    setFiltro("");
+    setApenasFiltrados(true);
+    setCodigoSelecionado(codigo);
+  }
+
+  function handleExportarCsv() {
+    if (!preview) return;
+    exportarRelatorioCsv({
+      codigo: preview.codigo,
+      titulo: preview.titulo,
+      colunas: preview.colunas,
+      linhas: linhasParaExportar,
+      empresaId: preview.empresaId,
+    });
+  }
 
   return (
-    <section className="relatorios-panel">
-      <header className="relatorios-header">
-        <div>
-          <h2>Central de Relatórios (R01–R18)</h2>
-          <p>
-            {metaAtual.codigo} — {metaAtual.titulo} • Frequência: {metaAtual.freq} • Fonte:{" "}
-            {metaAtual.fonte}
-          </p>
-        </div>
-        <button
-          type="button"
-          disabled={linhas.length === 0}
-          onClick={() => exportarRelatorioCsv(metaAtual.codigo, linhas)}
-        >
-          Exportar CSV
-        </button>
-      </header>
-
-      <div className="relatorios-filtros">
-        <label>
-          Frente
-          <select value={frente} onChange={(e) => setFrente(e.target.value)}>
-            {frentes.map((item) => (
-              <option key={item} value={item}>
-                {item}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label>
-          Relatório
-          <select
-            value={metaAtual.codigo}
-            onChange={(e) => setCodigoSelecionado(e.target.value)}
-          >
-            {relatoriosFiltrados.map((r) => (
-              <option key={r.codigo} value={r.codigo}>
-                {r.codigo} — {r.titulo}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label>
-          Origem do dado
-          <select
-            value={filtros.origem}
-            onChange={(e) => setFiltros((prev) => ({ ...prev, origem: e.target.value }))}
-          >
-            <option value="TODOS">Todas</option>
-            <option value="manual">Manual</option>
-            <option value="importado">Importado</option>
-            <option value="telemetria">Telemetria</option>
-          </select>
-        </label>
+    <section className="relatorios-panel" aria-label="Catálogo de relatórios">
+      <div className="relatorios-grid">
+        {relatorios.map((rel) => {
+          const ativo = rel.codigo === codigoSelecionado;
+          return (
+            <button
+              key={rel.codigo}
+              type="button"
+              className={`relatorio-card-btn ${ativo ? "is-active" : ""}`}
+              onClick={() => handleAbrirRelatorio(rel.codigo)}
+            >
+              <strong>{rel.codigo}</strong>
+              <span>{rel.titulo}</span>
+            </button>
+          );
+        })}
       </div>
 
-      <div className="tabela-responsiva">
-        {linhas.length === 0 ? (
-          <p>Sem registos para o filtro selecionado.</p>
-        ) : (
-          <table>
-            <thead>
-              <tr>
-                {colunas.map((col) => (
-                  <th key={col}>{col}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {linhas.map((linha, idx) => (
-                <tr key={linha.id ?? idx}>
-                  {colunas.map((col) => (
-                    <td key={col}>{String(linha[col] ?? "")}</td>
+      {preview && (
+        <div className="relatorio-preview" role="region" aria-live="polite">
+          <header className="relatorio-preview-header">
+            <div className="relatorio-preview-meta">
+              <h3>
+                {preview.codigo} — {preview.titulo}
+              </h3>
+              <small>
+                Empresa #{preview.empresaId ?? "-"} • Moeda {preview.moeda || moedaAtiva} •
+                Exibindo {linhasFiltradas.length} de {preview.linhas.length} linha(s)
+              </small>
+            </div>
+
+            <div className="relatorio-acoes no-print">
+              <input
+                type="search"
+                className="relatorio-filtro"
+                placeholder="Filtrar placa, status, valor..."
+                value={filtro}
+                onChange={(e) => setFiltro(e.target.value)}
+              />
+
+              <label className="relatorio-check">
+                <input
+                  type="checkbox"
+                  checked={apenasFiltrados}
+                  onChange={(e) => setApenasFiltrados(e.target.checked)}
+                />
+                <span>Exportar filtro</span>
+              </label>
+
+              <button
+                type="button"
+                className="btn-exportar-csv"
+                onClick={handleExportarCsv}
+              >
+                Exportar CSV
+              </button>
+
+              <button
+                type="button"
+                className="btn-imprimir"
+                onClick={() => window.print()}
+              >
+                Imprimir / PDF
+              </button>
+
+              <button
+                type="button"
+                className="btn-fechar"
+                onClick={() => setCodigoSelecionado(null)}
+              >
+                Fechar
+              </button>
+            </div>
+          </header>
+
+          <div className="relatorio-tabela-wrap">
+            <table className="relatorio-tabela">
+              <thead>
+                <tr>
+                  {preview.colunas.map((col, i) => (
+                    <th key={`${col}-${i}`}>{col}</th>
                   ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
+              </thead>
+              <tbody>
+                {linhasFiltradas.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={preview.colunas.length}
+                      className="relatorio-vazio"
+                    >
+                      Nenhum registro encontrado para o filtro atual.
+                    </td>
+                  </tr>
+                ) : (
+                  linhasFiltradas.map((linha, idx) => (
+                    <tr key={idx}>
+                      {linha.map((celula, cIdx) => (
+                        <td key={cIdx}>{String(celula ?? "")}</td>
+                      ))}
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

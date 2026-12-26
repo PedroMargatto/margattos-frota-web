@@ -1,0 +1,153 @@
+.relatorios-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.relatorios-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.relatorio-card-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0f172a;
+  cursor: pointer;
+  text-align: left;
+}
+
+.relatorio-card-btn.is-active {
+  border-color: #1d4ed8;
+  background: #eff6ff;
+}
+
+.relatorio-preview {
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.relatorio-preview-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid #e2e8f0;
+  background: #f8fafc;
+}
+
+.relatorio-preview-meta h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.relatorio-preview-meta small {
+  color: #475569;
+}
+
+.relatorio-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.relatorio-filtro {
+  padding: 6px 10px;
+  border: 1px solid #94a3b8;
+  border-radius: 6px;
+  min-width: 210px;
+}
+
+.relatorio-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.875rem;
+  color: #334155;
+}
+
+.btn-exportar-csv,
+.btn-imprimir,
+.btn-fechar {
+  padding: 7px 12px;
+  border-radius: 6px;
+  border: 1px solid #1d4ed8;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.btn-exportar-csv {
+  background: #1d4ed8;
+  color: #ffffff;
+}
+
+.btn-imprimir {
+  background: #ffffff;
+  color: #1d4ed8;
+}
+
+.btn-fechar {
+  background: #f1f5f9;
+  color: #334155;
+  border-color: #cbd5e1;
+}
+
+.relatorio-tabela-wrap {
+  overflow-x: auto;
+  max-height: 460px;
+}
+
+.relatorio-tabela {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.relatorio-tabela th,
+.relatorio-tabela td {
+  padding: 8px 12px;
+  border-bottom: 1px solid #e2e8f0;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.relatorio-tabela thead th {
+  position: sticky;
+  top: 0;
+  background: #f1f5f9;
+  z-index: 1;
+}
+
+.relatorio-vazio {
+  text-align: center;
+  color: #64748b;
+  padding: 20px;
+}
+
+@media print {
+  .no-print,
+  .relatorios-grid {
+    display: none !important;
+  }
+
+  .relatorio-preview {
+    border: none;
+  }
+
+  .relatorio-tabela-wrap {
+    max-height: none;
+    overflow: visible;
+  }
+}
