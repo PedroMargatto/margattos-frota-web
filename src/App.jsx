@@ -2,8 +2,29 @@ import React, { useEffect, useMemo, useState } from "react";
 import DashboardExecutivoPanel from "./components/DashboardExecutivoPanel";
 import RelatoriosCatalogoPanel from "./components/RelatoriosCatalogoPanel";
 
-const EMPRESAS_PADRAO = [
-  { id: 10, nome: "Margatto's Transportes (#10)" },
+const EMPRESAS_PADRAO = [{ id: 10, nome: "Margatto's Transportes (#10)" }];
+
+const ACOES_OPERACAO = [
+  { id: "veiculos", label: "Cadastrar Veículos", relatorio: "R01" },
+  { id: "abastecimento", label: "Abastecimento", relatorio: "R15" },
+  { id: "manutencao", label: "Manutenção", relatorio: "R10" },
+  { id: "frota", label: "Frota", relatorio: "R09" },
+  { id: "depreciacao", label: "Depreciação", relatorio: "R12" },
+  { id: "relatorios", label: "Relatórios", relatorio: "R01" },
+];
+
+const MENU_LATERAL = [
+  { id: "dashboards", label: "Dashboards", relatorio: "R01" },
+  { id: "bi", label: "BI Suite", relatorio: "R15" },
+  { id: "veiculos", label: "Veículos", relatorio: "R01" },
+  { id: "manutencao", label: "Manutenção", relatorio: "R10" },
+  { id: "combustivel", label: "Combustível", relatorio: "R15" },
+  { id: "pneus", label: "Pneus", relatorio: "R09" },
+  { id: "checklist", label: "Checklist", relatorio: "R08" },
+  { id: "documentacao", label: "Documentação", relatorio: "R06" },
+  { id: "multas", label: "Multas", relatorio: "R11" },
+  { id: "calendario", label: "Calendário", relatorio: "R09" },
+  { id: "disponibilidade", label: "Disponibilidade", relatorio: "R02" },
 ];
 
 const FROTA_FALLBACK = {
@@ -70,9 +91,12 @@ const FROTA_FALLBACK = {
 
 function normalizarBaseFrota(payload) {
   if (!payload || typeof payload !== "object") return FROTA_FALLBACK;
-  const raiz = payload.dados && typeof payload.dados === "object" ? payload.dados : payload;
+  const raiz =
+    payload.dados && typeof payload.dados === "object" ? payload.dados : payload;
   return {
-    veiculos: Array.isArray(raiz.veiculos) ? raiz.veiculos : FROTA_FALLBACK.veiculos,
+    veiculos: Array.isArray(raiz.veiculos)
+      ? raiz.veiculos
+      : FROTA_FALLBACK.veiculos,
     abastecimentos: Array.isArray(raiz.abastecimentos)
       ? raiz.abastecimentos
       : FROTA_FALLBACK.abastecimentos,
@@ -89,6 +113,7 @@ export default function App() {
   const [taxaEur] = useState(0.16);
   const [periodoDashboard, setPeriodoDashboard] = useState("TODOS");
   const [abaAtiva, setAbaAtiva] = useState("dashboard"); // "dashboard" | "relatorios"
+  const [moduloAtivo, setModuloAtivo] = useState("dashboards");
   const [relatorioAtivo, setRelatorioAtivo] = useState("R01");
   const [frotaBase, setFrotaBase] = useState(FROTA_FALLBACK);
   const [origemDados, setOrigemDados] = useState("local-fallback");
@@ -122,13 +147,29 @@ export default function App() {
   }, []);
 
   const empresaAtual = useMemo(
-    () => empresas.find((e) => Number(e.id) === Number(empresaId)) || empresas[0],
+    () =>
+      empresas.find((e) => Number(e.id) === Number(empresaId)) || empresas[0],
     [empresas, empresaId]
   );
 
   const handleAbrirRelatorioDoDashboard = (codigo) => {
     setRelatorioAtivo(codigo || "R01");
     setAbaAtiva("relatorios");
+  };
+
+  const handleAcaoOperacao = (acao) => {
+    setModuloAtivo(acao.id);
+    if (acao.id === "relatorios") {
+      setRelatorioAtivo(acao.relatorio || "R01");
+      setAbaAtiva("relatorios");
+      return;
+    }
+    setAbaAtiva("dashboard");
+  };
+
+  const handleMenuLateral = (item) => {
+    setModuloAtivo(item.id);
+    setRelatorioAtivo(item.relatorio || "R01");
   };
 
   return (
@@ -182,17 +223,67 @@ export default function App() {
         )}
 
         {abaAtiva === "dashboard" && (
-          <DashboardExecutivoPanel
-            dadosFrota={frotaBase}
-            empresaId={empresaAtual.id}
-            empresaNome={empresaAtual.nome}
-            moeda={moeda}
-            taxaEur={taxaEur}
-            periodoMes={periodoDashboard}
-            onChangePeriodo={setPeriodoDashboard}
-            onAbrirRelatorio={handleAbrirRelatorioDoDashboard}
-            dtoResumo={{ origem: origemDados }}
-          />
+          <>
+            <section className="operacao-strip no-print" aria-label="Ações da operação">
+              <div className="operacao-header">
+                <strong>Operação — {empresaAtual.nome}</strong>
+                <span>Módulo ativo: {moduloAtivo}</span>
+              </div>
+              <div className="operacao-botoes">
+                {ACOES_OPERACAO.map((acao) => (
+                  <button
+                    key={acao.id}
+                    type="button"
+                    className={moduloAtivo === acao.id ? "ativo" : ""}
+                    onClick={() => handleAcaoOperacao(acao)}
+                  >
+                    {acao.label}
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            <div className="workspace-grid">
+              <aside className="painel-lateral no-print" aria-label="Painel da Empresa">
+                <div className="painel-lateral-titulo">Painel da Empresa</div>
+                <ul>
+                  {MENU_LATERAL.map((item) => (
+                    <li key={item.id}>
+                      <button
+                        type="button"
+                        className={moduloAtivo === item.id ? "ativo" : ""}
+                        onClick={() => handleMenuLateral(item)}
+                      >
+                        <span>{item.label}</span>
+                        <span>›</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <button
+                  type="button"
+                  className="abrir-relatorio-lateral"
+                  onClick={() => setAbaAtiva("relatorios")}
+                >
+                  Abrir {relatorioAtivo} em Relatórios
+                </button>
+              </aside>
+
+              <div className="workspace-conteudo">
+                <DashboardExecutivoPanel
+                  dadosFrota={frotaBase}
+                  empresaId={empresaAtual.id}
+                  empresaNome={empresaAtual.nome}
+                  moeda={moeda}
+                  taxaEur={taxaEur}
+                  periodoMes={periodoDashboard}
+                  onChangePeriodo={setPeriodoDashboard}
+                  onAbrirRelatorio={handleAbrirRelatorioDoDashboard}
+                  dtoResumo={{ origem: origemDados, moduloAtivo }}
+                />
+              </div>
+            </div>
+          </>
         )}
 
         {abaAtiva === "relatorios" && (
