@@ -1,3 +1,85 @@
+export function normalizarRelatorioResponse(payload, fallback = {}) {
+  if (!payload || typeof payload !== "object") {
+    return {
+      codigo: fallback.codigo ?? null,
+      titulo: fallback.titulo ?? "Relatório",
+      empresaId: fallback.empresaId ?? null,
+      geradoEm: fallback.geradoEm ?? new Date().toLocaleString("pt-BR"),
+      colunas: Array.isArray(fallback.colunas) ? fallback.colunas : [],
+      linhas: Array.isArray(fallback.linhas) ? fallback.linhas : [],
+      metadados:
+        fallback.metadados && typeof fallback.metadados === "object"
+          ? fallback.metadados
+          : {},
+    };
+  }
+
+  const raiz =
+    payload.dados && typeof payload.dados === "object"
+      ? payload.dados
+      : payload.data && typeof payload.data === "object"
+        ? payload.data
+        : payload;
+
+  const linhasBrutas = Array.isArray(raiz.linhas)
+    ? raiz.linhas
+    : Array.isArray(raiz.itens)
+      ? raiz.itens
+      : Array.isArray(raiz.registros)
+        ? raiz.registros
+        : Array.isArray(fallback.linhas)
+          ? fallback.linhas
+          : [];
+
+  const colunas =
+    Array.isArray(raiz.colunas) && raiz.colunas.length > 0
+      ? raiz.colunas
+      : Array.isArray(fallback.colunas) && fallback.colunas.length > 0
+        ? fallback.colunas
+        : linhasBrutas.length > 0 && typeof linhasBrutas[0] === "object" && !Array.isArray(linhasBrutas[0])
+          ? Object.keys(linhasBrutas[0])
+          : ["Registro"];
+
+  const linhas = linhasBrutas.map((linha) => {
+    if (Array.isArray(linha)) {
+      return colunas.map((_, idx) => linha[idx] ?? "");
+    }
+    if (linha && typeof linha === "object") {
+      return colunas.map((col) => linha[col] ?? "");
+    }
+    return [linha ?? ""];
+  });
+
+  const metadados = {
+    ...(fallback.metadados && typeof fallback.metadados === "object"
+      ? fallback.metadados
+      : {}),
+    ...(raiz.metadados && typeof raiz.metadados === "object"
+      ? raiz.metadados
+      : {}),
+  };
+
+  return {
+    codigo: raiz.codigo ?? payload.codigo ?? fallback.codigo ?? null,
+    titulo: raiz.titulo ?? payload.titulo ?? fallback.titulo ?? "Relatório",
+    empresaId:
+      raiz.empresaId ??
+      raiz.empresa_id ??
+      payload.empresaId ??
+      fallback.empresaId ??
+      null,
+    geradoEm:
+      raiz.geradoEm ??
+      raiz.gerado_em ??
+      payload.geradoEm ??
+      fallback.geradoEm ??
+      new Date().toLocaleString("pt-BR"),
+    colunas,
+    linhas,
+    metadados,
+  };
+}
+
 export function montarDadosRelatorio(codigo, dao, empresaId) {
   const catalogo =
     dao?.getCatalogoRelatorios?.() ||
@@ -28,14 +110,17 @@ export function montarDadosRelatorio(codigo, dao, empresaId) {
       })
     : [];
 
-  return {
-    codigo: item.codigo || codigo,
-    titulo: item.titulo || `Relatório ${codigo}`,
-    empresaId: empresaId ?? null,
-    geradoEm: new Date().toLocaleString("pt-BR"),
-    colunas,
-    linhas,
-  };
+  return normalizarRelatorioResponse(
+    {
+      codigo: item.codigo || codigo,
+      titulo: item.titulo || `Relatório ${codigo}`,
+      empresaId: empresaId ?? null,
+      geradoEm: new Date().toLocaleString("pt-BR"),
+      colunas,
+      linhas,
+    },
+    { codigo, empresaId }
+  );
 }
 
 export function exportarRelatorioCsv({
