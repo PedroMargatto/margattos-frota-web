@@ -25,15 +25,106 @@ export class FrotaDao {
     }
   }
 
+  obterEstado() {
+    return this.dados;
+  }
+
   salvarEstado(novoEstado) {
     this.dados = novoEstado;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(novoEstado));
+  }
+
+  resetarEstado() {
+    const padrao = structuredClone(baseData);
+    this.salvarEstado(padrao);
+    return padrao;
   }
 
   listarVeiculos({ tipo = "TODOS" } = {}) {
     const lista = this.dados.veiculos ?? [];
     if (tipo === "TODOS") return lista;
     return lista.filter((v) => v.tipo === tipo);
+  }
+
+  registrarEventoCampo(evento = {}) {
+    const tipoEvento = evento.tipoEvento || "checklist";
+    const statusItem = evento.statusItem || "OK";
+    const veiculoId = evento.veiculoId || "VEI-01";
+    const motoristaId = evento.motoristaId || "MOT-07";
+    const dataIso = evento.data || new Date().toISOString().slice(0, 10);
+
+    const odometroInicial = Number(evento.odometroInicial ?? 0);
+    const odometroFinal =
+      evento.odometroFinal === "" || evento.odometroFinal == null
+        ? null
+        : Number(evento.odometroFinal);
+
+    if (
+      odometroFinal !== null &&
+      Number.isFinite(odometroFinal) &&
+      odometroFinal < odometroInicial
+    ) {
+      return {
+        ok: false,
+        bloqueado: true,
+        motivo: "Odômetro final menor que o odômetro inicial."
+      };
+    }
+
+    const bloqueante = statusItem === "BLOQUEANTE";
+
+    const registroConformidade = {
+      id: `CONF-${Date.now()}`,
+      data: dataIso,
+      empresaId: this.dados.empresaId ?? "EMP-01",
+      veiculoId,
+      motoristaId,
+      tipo: tipoEvento,
+      status: bloqueante ? "critico" : statusItem === "ATENCAO" ? "atencao" : "ok",
+      odometroInicial,
+      odometroFinal,
+      nivelEnergiaPct: Number(evento.nivelEnergiaPct ?? 100),
+      termoAceito: Boolean(evento.termoAceito),
+      vencimentoData: evento.vencimentoData || null,
+      prazoNicDias: evento.prazoNicDias ? Number(evento.prazoNicDias) : null,
+      observacao: String(evento.observacao || "").trim(),
+      origem: "manual"
+    };
+
+    const manutencoesAtuais = Array.isArray(this.dados.manutencoes)
+      ? this.dados.manutencoes
+      : [];
+    let osGerada = null;
+
+    if (bloqueante) {
+      osGerada = {
+        id: `OS-AUTO-${Date.now()}`,
+        data: dataIso,
+        veiculoId,
+        tipo: "corretiva",
+        origem: "checklist_bloqueante",
+        custoBrl: 0,
+        horasParadas: 4,
+        dtc: ["CHECKLIST_BLOQUEANTE"],
+        descricao:
+          registroConformidade.observacao || "Falha bloqueante na vistoria de campo"
+      };
+    }
+
+    const novoEstado = {
+      ...this.dados,
+      conformidade: [registroConformidade, ...(this.dados.conformidade ?? [])],
+      manutencoes: osGerada ? [osGerada, ...manutencoesAtuais] : manutencoesAtuais
+    };
+
+    this.salvarEstado(novoEstado);
+
+    return {
+      ok: true,
+      bloqueado: bloqueante,
+      registro: registroConformidade,
+      osGerada
+    };
   }
 
   obterResumoExecutivo({ origem = "TODOS", motoristaId = "TODOS" } = {}) {
@@ -54,7 +145,10 @@ export class FrotaDao {
     const corretivaBrl = manutencoes
       .filter((m) => m.tipo === "corretiva")
       .reduce((acc, m) => acc + Number(m.custoBrl || 0), 0);
-    const horasParadas = manutencoes.reduce((acc, m) => acc + Number(m.horasParadas || 0), 0);
+    const horasParadas = manutencoes.reduce(
+      (acc, m) => acc + Number(m.horasParadas || 0),
+      0
+    );
 
     const kmTotal = lancamentos.reduce((acc, l) => acc + Number(l.kmRodados || 0), 0);
     const depreciacaoTotal = (this.dados.veiculos ?? []).reduce(
