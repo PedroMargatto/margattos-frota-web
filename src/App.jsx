@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import DashboardExecutivoPanel from "./components/DashboardExecutivoPanel";
+import DashboardBIInterativo from "./components/DashboardBIInterativo";
 import RelatoriosCatalogoPanel from "./components/RelatoriosCatalogoPanel";
 
 const EMPRESAS_PADRAO = [{ id: 10, nome: "Margatto's Transportes (#10)" }];
@@ -163,13 +163,11 @@ export default function App() {
   const [empresaId, setEmpresaId] = useState(EMPRESAS_PADRAO[0].id);
   const [moeda, setMoeda] = useState("BRL");
   const [taxaEur] = useState(0.16);
-  const [periodoDashboard, setPeriodoDashboard] = useState("TODOS");
   const [abaAtiva, setAbaAtiva] = useState("operacao");
   const [moduloAtivo, setModuloAtivo] = useState("veiculos");
   const [veiculoSelecionadoId, setVeiculoSelecionadoId] = useState(1);
   const [relatorioAtivo, setRelatorioAtivo] = useState("R01");
   const [frotaBase, setFrotaBase] = useState(FROTA_FALLBACK);
-  const [origemDados, setOrigemDados] = useState("local-fallback");
   const [carregando, setCarregando] = useState(false);
   const [mensagemToast, setMensagemToast] = useState("");
 
@@ -247,13 +245,11 @@ export default function App() {
     async function carregarBase() {
       setCarregando(true);
       let baseInicial = FROTA_FALLBACK;
-      let origem = "local-fallback";
       try {
         const res = await fetch("/frota-base.json", { cache: "no-store" });
         if (res.ok) {
           const json = await res.json();
           baseInicial = normalizarBaseFrota(json);
-          origem = "frota-base.json";
         }
       } catch {
         baseInicial = FROTA_FALLBACK;
@@ -262,10 +258,7 @@ export default function App() {
         const salvo = localStorage.getItem(STORAGE_KEY_OPERACAO);
         if (salvo) {
           const parsed = JSON.parse(salvo);
-          if (parsed?.frotaBase) {
-            baseInicial = normalizarBaseFrota(parsed.frotaBase);
-            origem = `${origem}+local`;
-          }
+          if (parsed?.frotaBase) baseInicial = normalizarBaseFrota(parsed.frotaBase);
           if (Array.isArray(parsed?.usuarios) && parsed.usuarios.length > 0 && ativo) {
             setUsuarios(parsed.usuarios);
           }
@@ -275,7 +268,6 @@ export default function App() {
       }
       if (!ativo) return;
       setFrotaBase(baseInicial);
-      setOrigemDados(origem);
       setCarregando(false);
     }
     carregarBase();
@@ -380,98 +372,12 @@ export default function App() {
     return daEmpresa.filter((item) => Number(item.veiculoId) === Number(veiculoSelecionadoId));
   };
 
-  const abastecimentosFiltrados = useMemo(
-    () => filtrarPorVeiculo(frotaBase.abastecimentos),
-    [frotaBase.abastecimentos, empresaId, veiculoSelecionadoId]
-  );
-  const manutencoesFiltradas = useMemo(
-    () => filtrarPorVeiculo(frotaBase.manutencoes),
-    [frotaBase.manutencoes, empresaId, veiculoSelecionadoId]
-  );
-  const pneusFiltrados = useMemo(
-    () => filtrarPorVeiculo(frotaBase.pneus || []),
-    [frotaBase.pneus, empresaId, veiculoSelecionadoId]
-  );
-  const bateriasFiltradas = useMemo(
-    () => filtrarPorVeiculo(frotaBase.baterias || []),
-    [frotaBase.baterias, empresaId, veiculoSelecionadoId]
-  );
-  const encargosFiltrados = useMemo(
-    () => filtrarPorVeiculo(frotaBase.encargosVeiculo || []),
-    [frotaBase.encargosVeiculo, empresaId, veiculoSelecionadoId]
-  );
-
-  const usuariosEmpresa = useMemo(
-    () => usuarios.filter((u) => Number(u.empresaId) === Number(empresaId)),
-    [usuarios, empresaId]
-  );
-
-  const estatisticasDashboard = useMemo(() => {
-    const vId = veiculoSelecionadoId ? Number(veiculoSelecionadoId) : null;
-    const daEmpresa = (lista) =>
-      (lista || []).filter((item) => Number(item.empresaId) === Number(empresaId));
-    const filtrar = (lista) =>
-      vId ? daEmpresa(lista).filter((item) => Number(item.veiculoId) === vId) : daEmpresa(lista);
-
-    const abast = filtrar(frotaBase.abastecimentos);
-    const manut = filtrar(frotaBase.manutencoes);
-    const pneus = filtrar(frotaBase.pneus);
-    const baterias = filtrar(frotaBase.baterias);
-    const encargos = filtrar(frotaBase.encargosVeiculo);
-
-    const totalAbast = abast.reduce((s, a) => s + Number(a.valorTotal || 0), 0);
-    const totalUnidades = abast.reduce((s, a) => s + Number(a.quantidade || 0), 0);
-    const totalManut = manut.reduce((s, m) => s + Number(m.valorTotal || 0), 0);
-    const totalPneus = pneus.reduce((s, p) => s + Number(p.valorTotal || 0), 0);
-    const totalBaterias = baterias.reduce((s, b) => s + Number(b.valorTotal || 0), 0);
-    const totalEncargos = encargos.reduce((s, e) => s + Number(e.valorTotal || 0), 0);
-    const totalGeral = totalAbast + totalManut + totalPneus + totalBaterias + totalEncargos;
-
-    const kmBase = vId
-      ? Number(mapaVeiculos[vId]?.kmAtual || 0)
-      : veiculosEmpresa.reduce((s, v) => s + Number(v.kmAtual || 0), 0);
-
-    const categorias = [
-      { label: "Combustível", valor: totalAbast, cor: "#0f766e" },
-      { label: "Manutenção", valor: totalManut, cor: "#2563eb" },
-      { label: "Pneus", valor: totalPneus, cor: "#0284c7" },
-      { label: "Baterias", valor: totalBaterias, cor: "#d97706" },
-      { label: "Seguro/IPVA/Taxas", valor: totalEncargos, cor: "#475569" },
-    ];
-    const maxCategoria = Math.max(...categorias.map((c) => c.valor), 1);
-
-    const porVeiculo = veiculosEmpresa.map((v) => {
-      const soma = (lista) =>
-        daEmpresa(lista)
-          .filter((item) => Number(item.veiculoId) === Number(v.id))
-          .reduce((s, i) => s + Number(i.valorTotal || 0), 0);
-      const total =
-        soma(frotaBase.abastecimentos) +
-        soma(frotaBase.manutencoes) +
-        soma(frotaBase.pneus) +
-        soma(frotaBase.baterias) +
-        soma(frotaBase.encargosVeiculo);
-      return { id: v.id, placa: v.placa, modelo: v.modelo, total };
-    });
-    const maxVeiculo = Math.max(...porVeiculo.map((v) => v.total), 1);
-
-    return {
-      totalGeral,
-      totalAbast,
-      totalManut,
-      totalPneus,
-      totalBaterias,
-      totalEncargos,
-      mediaPorAbastecimento: abast.length > 0 ? totalAbast / abast.length : 0,
-      mediaPorUnidade: totalUnidades > 0 ? totalAbast / totalUnidades : 0,
-      mediaPorManutencao: manut.length > 0 ? totalManut / manut.length : 0,
-      custoPorKm: kmBase > 0 ? totalGeral / kmBase : 0,
-      categorias,
-      maxCategoria,
-      porVeiculo,
-      maxVeiculo,
-    };
-  }, [frotaBase, empresaId, veiculoSelecionadoId, mapaVeiculos, veiculosEmpresa]);
+  const abastecimentosFiltrados = useMemo(() => filtrarPorVeiculo(frotaBase.abastecimentos), [frotaBase.abastecimentos, empresaId, veiculoSelecionadoId]);
+  const manutencoesFiltradas = useMemo(() => filtrarPorVeiculo(frotaBase.manutencoes), [frotaBase.manutencoes, empresaId, veiculoSelecionadoId]);
+  const pneusFiltrados = useMemo(() => filtrarPorVeiculo(frotaBase.pneus || []), [frotaBase.pneus, empresaId, veiculoSelecionadoId]);
+  const bateriasFiltradas = useMemo(() => filtrarPorVeiculo(frotaBase.baterias || []), [frotaBase.baterias, empresaId, veiculoSelecionadoId]);
+  const encargosFiltrados = useMemo(() => filtrarPorVeiculo(frotaBase.encargosVeiculo || []), [frotaBase.encargosVeiculo, empresaId, veiculoSelecionadoId]);
+  const usuariosEmpresa = useMemo(() => usuarios.filter((u) => Number(u.empresaId) === Number(empresaId)), [usuarios, empresaId]);
 
   const solicitarAcessoSistema = (moduloInicial = "veiculos", abaInicial = "operacao") => {
     setDestinoPosLogin({ modulo: moduloInicial, aba: abaInicial });
@@ -790,107 +696,6 @@ export default function App() {
           Limpar filtro
         </button>
       )}
-    </div>
-  );
-
-  const renderPaginaDashboard = () => (
-    <div style={{ display: "grid", gap: 18 }}>
-      <section className="panel">
-        <div className="dash-card-header">
-          <div>
-            <h2 style={{ margin: 0 }}>
-              Dashboards — {veiculoSelecionado ? `${veiculoSelecionado.placa} (${veiculoSelecionado.modelo})` : "Toda a Frota"}
-            </h2>
-            <p className="muted">Médias, gráficos comparativos e indicadores executivos da empresa.</p>
-          </div>
-          <button type="button" className="btn-secondary" onClick={() => setAbaAtiva("operacao")}>
-            Voltar para Operação
-          </button>
-        </div>
-
-        {renderBarraFiltroVeiculos()}
-
-        <div className="metrics-grid" style={{ marginBottom: 18 }}>
-          <div className="metric-card">
-            <h3>Custo Total (filtro)</h3>
-            <div className="big-value">{formatarMoeda(estatisticasDashboard.totalGeral, moeda, taxaEur)}</div>
-            <p className="muted">Combustível, manutenção, pneus, baterias e encargos</p>
-          </div>
-          <div className="metric-card">
-            <h3>Média por Abastecimento</h3>
-            <div className="big-value">{formatarMoeda(estatisticasDashboard.mediaPorAbastecimento, moeda, taxaEur)}</div>
-            <p className="muted">Média/unidade: {formatarMoeda(estatisticasDashboard.mediaPorUnidade, moeda, taxaEur)}</p>
-          </div>
-          <div className="metric-card">
-            <h3>Média por Manutenção</h3>
-            <div className="big-value">{formatarMoeda(estatisticasDashboard.mediaPorManutencao, moeda, taxaEur)}</div>
-            <p className="muted">Total revisão: {formatarMoeda(estatisticasDashboard.totalManut, moeda, taxaEur)}</p>
-          </div>
-          <div className="metric-card">
-            <h3>Custo Médio por KM</h3>
-            <div className="big-value">{formatarMoeda(estatisticasDashboard.custoPorKm, moeda, taxaEur)}</div>
-            <p className="muted">Baseado na quilometragem atual</p>
-          </div>
-        </div>
-
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(290px, 1fr))", gap: 16 }}>
-          <div style={{ border: "1px solid var(--borda)", borderRadius: 12, padding: 14, background: "#fff" }}>
-            <h3 style={{ margin: "0 0 12px", fontSize: "0.98rem", color: "var(--azul-marinho)" }}>
-              Gráfico de Custos por Categoria
-            </h3>
-            <div style={{ display: "grid", gap: 10 }}>
-              {estatisticasDashboard.categorias.map((cat) => {
-                const largura = Math.max(cat.valor > 0 ? 4 : 0, Math.round((cat.valor / estatisticasDashboard.maxCategoria) * 100));
-                return (
-                  <div key={cat.label}>
-                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.85rem", marginBottom: 4 }}>
-                      <span>{cat.label}</span>
-                      <strong>{formatarMoeda(cat.valor, moeda, taxaEur)}</strong>
-                    </div>
-                    <div style={{ height: 10, borderRadius: 999, background: "#e2e8f0", overflow: "hidden" }}>
-                      <div style={{ width: `${largura}%`, height: "100%", background: cat.cor, borderRadius: 999 }} />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          <div style={{ border: "1px solid var(--borda)", borderRadius: 12, padding: 14, background: "#fff" }}>
-            <h3 style={{ margin: "0 0 12px", fontSize: "0.98rem", color: "var(--azul-marinho)" }}>
-              Comparativo de Custo por Veículo
-            </h3>
-            <div style={{ display: "grid", gap: 10 }}>
-              {estatisticasDashboard.porVeiculo.map((item) => {
-                const largura = Math.max(item.total > 0 ? 4 : 0, Math.round((item.total / estatisticasDashboard.maxVeiculo) * 100));
-                return (
-                  <div key={item.id}>
-                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.85rem", marginBottom: 4 }}>
-                      <span>{item.placa} — {item.modelo}</span>
-                      <strong>{formatarMoeda(item.total, moeda, taxaEur)}</strong>
-                    </div>
-                    <div style={{ height: 10, borderRadius: 999, background: "#e2e8f0", overflow: "hidden" }}>
-                      <div style={{ width: `${largura}%`, height: "100%", background: "#1d4ed8", borderRadius: 999 }} />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <DashboardExecutivoPanel
-        dadosFrota={frotaBase}
-        empresaId={empresaAtual.id}
-        empresaNome={empresaAtual.nome}
-        moeda={moeda}
-        taxaEur={taxaEur}
-        periodoMes={periodoDashboard}
-        onChangePeriodo={setPeriodoDashboard}
-        onAbrirRelatorio={handleAbrirRelatorioDoDashboard}
-        dtoResumo={{ origem: origemDados, moduloAtivo, veiculoSelecionadoId, perfilLogado }}
-      />
     </div>
   );
 
@@ -1406,7 +1211,18 @@ export default function App() {
           </>
         )}
 
-        {abaAtiva === "dashboard" && renderPaginaDashboard()}
+        {abaAtiva === "dashboard" && (
+          <DashboardBIInterativo
+            dadosFrota={frotaBase}
+            empresaId={empresaAtual.id}
+            empresaNome={empresaAtual.nome}
+            moeda={moeda}
+            taxaEur={taxaEur}
+            veiculoSelecionadoId={veiculoSelecionadoId}
+            onSelecionarVeiculo={(id) => setVeiculoSelecionadoId(id)}
+            onVoltarOperacao={() => setAbaAtiva("operacao")}
+          />
+        )}
 
         {abaAtiva === "relatorios" && (
           <RelatoriosCatalogoPanel codigoInicial={relatorioAtivo} moeda={moeda} empresaId={empresaAtual.id} dadosFrota={frotaBase} />
