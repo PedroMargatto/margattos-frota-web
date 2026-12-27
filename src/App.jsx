@@ -51,6 +51,7 @@ const ACOES_OPERACAO = [
   { id: "devolucao", label: "Devolução e Vistoria", relatorio: "R08" },
   { id: "combustivel", label: "Abastecimento", relatorio: "R15" },
   { id: "manutencao", label: "Manutenção", relatorio: "R10" },
+  { id: "despesas", label: "Despesas", relatorio: "R10" },
   { id: "disponibilidade", label: "Frota", relatorio: "R09" },
   { id: "depreciacao", label: "Depreciação", relatorio: "R12" },
   { id: "relatorios", label: "Relatórios", relatorio: "R01" },
@@ -62,9 +63,11 @@ const MENU_LATERAL = [
   { id: "motoristas", label: "Motoristas", relatorio: "R01", resumo: "Cadastro de motoristas, modalidade e validade da CNH." },
   { id: "solicitacoes", label: "Solicitações", relatorio: "R02", resumo: "Vínculo motorista-veículo e solicitações de saída." },
   { id: "devolucao", label: "Devolução / Vistoria", relatorio: "R08", resumo: "KM de saída/retorno, ocorrências e checklist de devolução." },
-  { id: "manutencao", label: "Manutenção", relatorio: "R10", resumo: "Combustível, bateria, revisão com mão de obra, seguro, IPVA e taxas." },
+  { id: "manutencao", label: "Manutenção", relatorio: "R10", resumo: "Combustível, bateria, pneus, revisão com mão de obra, seguro, IPVA, licenciamento e pedágio." },
+  { id: "despesas", label: "Despesas", relatorio: "R10", resumo: "Consolidado de despesas operacionais por veículo." },
   { id: "combustivel", label: "Combustível", relatorio: "R15", resumo: "Consumo e gastos mostrando exatamente qual carro utilizou." },
   { id: "pneus", label: "Pneus", relatorio: "R09", resumo: "Trocas de pneus, eixos e quilometragem por veículo." },
+  { id: "depreciacao", label: "Depreciação", relatorio: "R12", resumo: "Cálculo e histórico de depreciação da frota." },
   { id: "checklist", label: "Checklist", relatorio: "R08", resumo: "Inspeções pré-viagem e pendências de segurança." },
   { id: "documentacao", label: "Documentação", relatorio: "R06", resumo: "Licenciamento, seguros, CRLV e vencimentos." },
   { id: "multas", label: "Multas", relatorio: "R11", resumo: "Infrações registradas e rateio por veículo." },
@@ -91,6 +94,7 @@ const FROTA_FALLBACK = {
   ],
   baterias: [],
   encargosVeiculo: [],
+  depreciacoes: [],
   baixasVeiculos: [],
   motoristas: MOTORISTAS_INICIAIS,
   solicitacoesViagem: [
@@ -120,6 +124,7 @@ function normalizarBaseFrota(payload) {
     pneus: Array.isArray(raiz.pneus) ? raiz.pneus : FROTA_FALLBACK.pneus,
     baterias: Array.isArray(raiz.baterias) ? raiz.baterias : [],
     encargosVeiculo: Array.isArray(raiz.encargosVeiculo) ? raiz.encargosVeiculo : [],
+    depreciacoes: Array.isArray(raiz.depreciacoes) ? raiz.depreciacoes : [],
     baixasVeiculos: Array.isArray(raiz.baixasVeiculos) ? raiz.baixasVeiculos : [],
     motoristas: Array.isArray(raiz.motoristas) && raiz.motoristas.length > 0 ? raiz.motoristas : MOTORISTAS_INICIAIS,
     solicitacoesViagem: Array.isArray(raiz.solicitacoesViagem) ? raiz.solicitacoesViagem : FROTA_FALLBACK.solicitacoesViagem,
@@ -224,6 +229,10 @@ export default function App() {
   const [marcaBateria, setMarcaBateria] = useState("Moura");
   const [amperagemBateria, setAmperagemBateria] = useState("150Ah");
   const [valorBateria, setValorBateria] = useState("1250");
+  const [marcaPneu, setMarcaPneu] = useState("Michelin");
+  const [medidaPneu, setMedidaPneu] = useState("295/80 R22.5");
+  const [posicaoPneu, setPosicaoPneu] = useState("Dianteiro Esquerdo");
+  const [valorPneu, setValorPneu] = useState("2450");
   const [descricaoRevisao, setDescricaoRevisao] = useState("Revisão completa programada");
   const [valorMaoObra, setValorMaoObra] = useState("650");
   const [valorPecasRevisao, setValorPecasRevisao] = useState("900");
@@ -231,6 +240,11 @@ export default function App() {
   const [seguradoraOuOrgao, setSeguradoraOuOrgao] = useState("Porto Seguro");
   const [vencimentoEncargo, setVencimentoEncargo] = useState("2027-06-30");
   const [valorEncargo, setValorEncargo] = useState("4800");
+
+  const [valorBemDep, setValorBemDep] = useState("450000");
+  const [valorResidualDep, setValorResidualDep] = useState("90000");
+  const [vidaUtilAnosDep, setVidaUtilAnosDep] = useState("5");
+  const [anosDecorridosDep, setAnosDecorridosDep] = useState("1");
 
   const podeCadastrarUsuario = perfilLogado === "gerente" || perfilLogado === "diretor";
 
@@ -377,6 +391,7 @@ export default function App() {
   const pneusFiltrados = useMemo(() => filtrarPorVeiculo(frotaBase.pneus || []), [frotaBase.pneus, empresaId, veiculoSelecionadoId]);
   const bateriasFiltradas = useMemo(() => filtrarPorVeiculo(frotaBase.baterias || []), [frotaBase.baterias, empresaId, veiculoSelecionadoId]);
   const encargosFiltrados = useMemo(() => filtrarPorVeiculo(frotaBase.encargosVeiculo || []), [frotaBase.encargosVeiculo, empresaId, veiculoSelecionadoId]);
+  const depreciacoesFiltradas = useMemo(() => filtrarPorVeiculo(frotaBase.depreciacoes || []), [frotaBase.depreciacoes, empresaId, veiculoSelecionadoId]);
   const usuariosEmpresa = useMemo(() => usuarios.filter((u) => Number(u.empresaId) === Number(empresaId)), [usuarios, empresaId]);
 
   const solicitarAcessoSistema = (moduloInicial = "veiculos", abaInicial = "operacao") => {
@@ -599,6 +614,13 @@ export default function App() {
     if (acao.id === "motoristas") return setModalMotoristaAberto(true);
     if (acao.id === "vincular-motorista") return abrirModalSolicitacao(veiculoSelecionado?.id);
     if (acao.id === "consultar-veiculo") { setModuloAtivo("veiculos"); setAbaAtiva("operacao"); return; }
+    if (acao.id === "combustivel") {
+      setModuloAtivo("manutencao");
+      setAbaManutencao("lancamentos");
+      setAbaLancamentoManutencao("combustivel");
+      setAbaAtiva("operacao");
+      return;
+    }
     setModuloAtivo(acao.id);
     setRelatorioAtivo(acao.relatorio || "R01");
     setAbaAtiva(acao.id === "relatorios" ? "relatorios" : "operacao");
@@ -647,6 +669,25 @@ export default function App() {
     notificar(`Troca de bateria lançada para ${novos.length} veículo(s).`);
   };
 
+  const lancarPneuVeiculo = (e) => {
+    e.preventDefault();
+    if (idsAlvoLancamento.length === 0) return;
+    const baseTime = Date.now();
+    const novos = idsAlvoLancamento.map((veiculoId, idx) => ({
+      id: baseTime + idx,
+      empresaId,
+      veiculoId,
+      data: dataLancamento,
+      marca: marcaPneu,
+      medida: medidaPneu,
+      posicao: posicaoPneu,
+      kmTroca: Number(mapaVeiculos[veiculoId]?.kmAtual || 0),
+      valorTotal: Number(valorPneu || 0),
+    }));
+    setFrotaBase((prev) => ({ ...prev, pneus: [...novos, ...(prev.pneus || [])] }));
+    notificar(`Pneu lançado para ${novos.length} veículo(s).`);
+  };
+
   const lancarRevisaoMaoObra = (e) => {
     e.preventDefault();
     if (idsAlvoLancamento.length === 0) return;
@@ -674,6 +715,34 @@ export default function App() {
     notificar(`${tipoEncargo} lançado para ${novos.length} veículo(s).`);
   };
 
+  const lancarDepreciacaoVeiculo = (e) => {
+    e.preventDefault();
+    if (idsAlvoLancamento.length === 0) return;
+    const valorBem = Number(valorBemDep || 0);
+    const residual = Number(valorResidualDep || 0);
+    const vida = Math.max(1, Number(vidaUtilAnosDep || 1));
+    const anos = Math.max(0, Number(anosDecorridosDep || 0));
+    const anual = Math.max(0, (valorBem - residual) / vida);
+    const acumulada = Math.min(Math.max(0, valorBem - residual), anual * anos);
+    const contabil = Math.max(residual, valorBem - acumulada);
+    const baseTime = Date.now();
+    const novos = idsAlvoLancamento.map((veiculoId, idx) => ({
+      id: baseTime + idx,
+      empresaId,
+      veiculoId,
+      data: dataLancamento,
+      valorBem,
+      residual,
+      vida,
+      anos,
+      anual,
+      acumulada,
+      contabil,
+    }));
+    setFrotaBase((prev) => ({ ...prev, depreciacoes: [...novos, ...(prev.depreciacoes || [])] }));
+    notificar(`Depreciação registrada para ${novos.length} veículo(s).`);
+  };
+
   const renderBarraFiltroVeiculos = () => (
     <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 14, alignItems: "center" }}>
       <select
@@ -698,6 +767,95 @@ export default function App() {
       )}
     </div>
   );
+
+  const renderPainelDepreciacao = () => {
+    const valorBem = Number(valorBemDep || 0);
+    const residual = Number(valorResidualDep || 0);
+    const vida = Math.max(1, Number(vidaUtilAnosDep || 1));
+    const anos = Math.max(0, Number(anosDecorridosDep || 0));
+    const anual = Math.max(0, (valorBem - residual) / vida);
+    const acumulada = Math.min(Math.max(0, valorBem - residual), anual * anos);
+    const contabil = Math.max(residual, valorBem - acumulada);
+
+    return (
+      <section className="panel" style={{ marginBottom: 18 }}>
+        <div className="dash-card-header">
+          <div>
+            <h2 style={{ margin: 0 }}>Depreciação da Frota {veiculoSelecionado ? `— ${veiculoSelecionado.placa}` : ""}</h2>
+            <p className="muted">Cálculo linear por vida útil, valor residual e histórico salvo por veículo.</p>
+          </div>
+          <button type="button" className="btn-outline-sm" onClick={() => handleAbrirRelatorioDoDashboard("R12")}>Abrir R12</button>
+        </div>
+
+        <form onSubmit={lancarDepreciacaoVeiculo} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 12, marginBottom: 16 }}>
+          <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Valor do Bem<input type="number" step="0.01" value={valorBemDep} onChange={(e) => setValorBemDep(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
+          <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Valor Residual<input type="number" step="0.01" value={valorResidualDep} onChange={(e) => setValorResidualDep(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
+          <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Vida Útil (anos)<input type="number" min="1" value={vidaUtilAnosDep} onChange={(e) => setVidaUtilAnosDep(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
+          <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Anos Decorridos<input type="number" min="0" value={anosDecorridosDep} onChange={(e) => setAnosDecorridosDep(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
+          <div style={{ display: "flex", alignItems: "end" }}><button type="submit" className="btn-primary" style={{ width: "100%" }}>Registrar Depreciação</button></div>
+        </form>
+
+        <div className="metrics-grid" style={{ marginBottom: 16 }}>
+          <div className="metric-card"><h3>Depreciação Anual</h3><div className="big-value">{formatarMoeda(anual, moeda, taxaEur)}</div></div>
+          <div className="metric-card"><h3>Depreciação Acumulada</h3><div className="big-value">{formatarMoeda(acumulada, moeda, taxaEur)}</div></div>
+          <div className="metric-card"><h3>Valor Contábil Atual</h3><div className="big-value">{formatarMoeda(contabil, moeda, taxaEur)}</div></div>
+        </div>
+
+        <div className="table-wrap">
+          <table>
+            <thead><tr><th>Veículo</th><th>Data</th><th>Anual</th><th>Acumulada</th><th>Valor Contábil</th></tr></thead>
+            <tbody>
+              {depreciacoesFiltradas.length === 0 ? (
+                <tr><td colSpan={5} style={{ textAlign: "center", color: "var(--cinza)" }}>Nenhuma depreciação registrada para o filtro.</td></tr>
+              ) : (
+                depreciacoesFiltradas.map((d) => (
+                  <tr key={d.id}>
+                    <td><strong>{nomeDoVeiculo(d.veiculoId)}</strong></td>
+                    <td>{d.data}</td>
+                    <td>{formatarMoeda(d.anual, moeda, taxaEur)}</td>
+                    <td>{formatarMoeda(d.acumulada, moeda, taxaEur)}</td>
+                    <td>{formatarMoeda(d.contabil, moeda, taxaEur)}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    );
+  };
+
+  const renderPainelDespesas = () => {
+    const soma = (lista) => lista.reduce((s, i) => s + Number(i.valorTotal || 0), 0);
+    const totalComb = soma(abastecimentosFiltrados);
+    const totalManut = soma(manutencoesFiltradas);
+    const totalPneus = soma(pneusFiltrados);
+    const totalBat = soma(bateriasFiltradas);
+    const totalEnc = soma(encargosFiltrados);
+    const totalGeral = totalComb + totalManut + totalPneus + totalBat + totalEnc;
+
+    return (
+      <section className="panel" style={{ marginBottom: 18 }}>
+        <div className="dash-card-header">
+          <div>
+            <h2 style={{ margin: 0 }}>Despesas da Frota {veiculoSelecionado ? `— ${veiculoSelecionado.placa}` : ""}</h2>
+            <p className="muted">Consolidado de combustível, manutenção, pneus, baterias, licenciamento, pedágio, seguro e IPVA.</p>
+          </div>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button type="button" className="btn-secondary" onClick={() => { setModuloAtivo("manutencao"); setAbaManutencao("lancamentos"); }}>Ir para Manutenção</button>
+            <button type="button" className="btn-outline-sm" onClick={() => handleAbrirRelatorioDoDashboard("R10")}>Abrir R10</button>
+          </div>
+        </div>
+        {renderBarraFiltroVeiculos()}
+        <div className="metrics-grid">
+          <div className="metric-card"><h3>Total Geral</h3><div className="big-value">{formatarMoeda(totalGeral, moeda, taxaEur)}</div></div>
+          <div className="metric-card"><h3>Combustível</h3><div className="big-value">{formatarMoeda(totalComb, moeda, taxaEur)}</div></div>
+          <div className="metric-card"><h3>Manutenção &amp; Pneus</h3><div className="big-value">{formatarMoeda(totalManut + totalPneus, moeda, taxaEur)}</div></div>
+          <div className="metric-card"><h3>Baterias &amp; Encargos</h3><div className="big-value">{formatarMoeda(totalBat + totalEnc, moeda, taxaEur)}</div></div>
+        </div>
+      </section>
+    );
+  };
 
   const renderPainelMotoristasESolicitacoes = () => (
     <section className="panel" style={{ marginBottom: 18 }}>
@@ -840,7 +998,7 @@ export default function App() {
         <div className="dash-card-header">
           <div>
             <h2 style={{ margin: 0 }}>Manutenção e Lançamentos — {resumoSelecao}</h2>
-            <p className="muted">Combustível, troca de bateria, revisão com mão de obra, seguro, IPVA e taxas.</p>
+            <p className="muted">Combustível, bateria, pneus, revisão com mão de obra, seguro, IPVA, licenciamento e pedágio.</p>
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button type="button" className="btn-secondary" onClick={() => setModalCadastroVeiculoAberto(true)}>Cadastrar Veículo</button>
@@ -885,16 +1043,19 @@ export default function App() {
               {[
                 { id: "combustivel", label: "Combustível" },
                 { id: "bateria", label: "Bateria" },
+                { id: "pneus", label: "Pneus" },
                 { id: "revisao", label: "Revisão / Mão de Obra" },
                 { id: "seguro", label: "Seguro" },
                 { id: "ipva", label: "IPVA" },
-                { id: "taxas", label: "Taxas" },
+                { id: "licenciamento", label: "Licenciamento" },
+                { id: "pedagio", label: "Pedágio" },
               ].map((aba) => (
                 <button key={aba.id} type="button" className={abaLancamentoManutencao === aba.id ? "btn-primary" : "btn-secondary"} onClick={() => {
                   setAbaLancamentoManutencao(aba.id);
                   if (aba.id === "seguro") { setTipoEncargo("SEGURO"); setSeguradoraOuOrgao("Porto Seguro"); }
                   else if (aba.id === "ipva") { setTipoEncargo("IPVA"); setSeguradoraOuOrgao("SEFAZ / DETRAN"); }
-                  else if (aba.id === "taxas") { setTipoEncargo("TAXAS"); setSeguradoraOuOrgao("Licenciamento / Pedágio"); }
+                  else if (aba.id === "licenciamento") { setTipoEncargo("LICENCIAMENTO"); setSeguradoraOuOrgao("DETRAN / CRLV"); }
+                  else if (aba.id === "pedagio") { setTipoEncargo("PEDAGIO"); setSeguradoraOuOrgao("Concessionária / Tag"); }
                 }}>{aba.label}</button>
               ))}
             </div>
@@ -917,6 +1078,15 @@ export default function App() {
                 <div style={{ display: "flex", alignItems: "end" }}><button type="submit" className="btn-primary" style={{ width: "100%" }}>Salvar Bateria</button></div>
               </form>
             )}
+            {abaLancamentoManutencao === "pneus" && (
+              <form onSubmit={lancarPneuVeiculo} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12, marginBottom: 18 }}>
+                <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Marca<input type="text" value={marcaPneu} onChange={(e) => setMarcaPneu(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
+                <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Medida<input type="text" value={medidaPneu} onChange={(e) => setMedidaPneu(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
+                <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Posição<input type="text" value={posicaoPneu} onChange={(e) => setPosicaoPneu(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
+                <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Valor<input type="number" step="0.01" value={valorPneu} onChange={(e) => setValorPneu(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
+                <div style={{ display: "flex", alignItems: "end" }}><button type="submit" className="btn-primary" style={{ width: "100%" }}>Salvar Pneu</button></div>
+              </form>
+            )}
             {abaLancamentoManutencao === "revisao" && (
               <form onSubmit={lancarRevisaoMaoObra} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12, marginBottom: 18 }}>
                 <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Descrição<input type="text" value={descricaoRevisao} onChange={(e) => setDescricaoRevisao(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
@@ -925,7 +1095,7 @@ export default function App() {
                 <div style={{ display: "flex", alignItems: "end" }}><button type="submit" className="btn-primary" style={{ width: "100%" }}>Salvar Revisão</button></div>
               </form>
             )}
-            {(abaLancamentoManutencao === "seguro" || abaLancamentoManutencao === "ipva" || abaLancamentoManutencao === "taxas") && (
+            {["seguro", "ipva", "licenciamento", "pedagio"].includes(abaLancamentoManutencao) && (
               <form onSubmit={lancarEncargoVeiculo} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12, marginBottom: 18 }}>
                 <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Seguradora / Órgão<input type="text" value={seguradoraOuOrgao} onChange={(e) => setSeguradoraOuOrgao(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
                 <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Vencimento<input type="date" value={vencimentoEncargo} onChange={(e) => setVencimentoEncargo(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
@@ -941,6 +1111,7 @@ export default function App() {
             <thead><tr><th>Tipo</th><th>Carro</th><th>Data / Vencimento</th><th>Detalhe</th><th>Valor</th></tr></thead>
             <tbody>
               {manutencoesFiltradas.map((m) => <tr key={`man-${m.id}`}><td><strong>Manutenção</strong></td><td>{nomeDoVeiculo(m.veiculoId)}</td><td>{m.data}</td><td>{m.descricao}</td><td>{formatarMoeda(m.valorTotal, moeda, taxaEur)}</td></tr>)}
+              {pneusFiltrados.map((p) => <tr key={`pne-${p.id}`}><td><strong>Pneus</strong></td><td>{nomeDoVeiculo(p.veiculoId)}</td><td>{p.data}</td><td>{p.marca} · {p.medida} · {p.posicao}</td><td>{formatarMoeda(p.valorTotal, moeda, taxaEur)}</td></tr>)}
               {bateriasFiltradas.map((b) => <tr key={`bat-${b.id}`}><td><strong>Bateria</strong></td><td>{nomeDoVeiculo(b.veiculoId)}</td><td>{b.data}</td><td>{b.marca} · {b.amperagem}</td><td>{formatarMoeda(b.valorTotal, moeda, taxaEur)}</td></tr>)}
               {encargosFiltrados.map((enc) => <tr key={`enc-${enc.id}`}><td><strong>{enc.tipo}</strong></td><td>{nomeDoVeiculo(enc.veiculoId)}</td><td>{enc.vencimento || enc.data}</td><td>{enc.provedor}</td><td>{formatarMoeda(enc.valorTotal, moeda, taxaEur)}</td></tr>)}
             </tbody>
@@ -954,6 +1125,8 @@ export default function App() {
     if (moduloAtivo === "motoristas" || moduloAtivo === "solicitacoes") return renderPainelMotoristasESolicitacoes();
     if (moduloAtivo === "devolucao") return renderPainelDevolucaoEVistoria();
     if (moduloAtivo === "manutencao") return renderPainelManutencaoCompleto();
+    if (moduloAtivo === "despesas") return renderPainelDespesas();
+    if (moduloAtivo === "depreciacao") return renderPainelDepreciacao();
 
     if (moduloAtivo === "pneus") {
       const total = pneusFiltrados.reduce((s, p) => s + Number(p.valorTotal || 0), 0);
