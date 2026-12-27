@@ -215,16 +215,17 @@ const FROTA_FALLBACK = {
       kmSaida: 99430,
       kmRetorno: null,
       ocorrencias: "",
-      checklist: {},
+      checklistSaida: {},
+      checklistRetorno: {},
       status: "EM_CURSO",
       dataDevolucao: null,
     },
   ],
 };
 
-function criarChecklistPadrao() {
+function criarChecklistVazio() {
   return CHECKLIST_ITENS.reduce((acc, item) => {
-    acc[item.id] = true;
+    acc[item.id] = false;
     return acc;
   }, {});
 }
@@ -245,9 +246,10 @@ function normalizarBaseFrota(payload) {
     baterias: Array.isArray(raiz.baterias) ? raiz.baterias : [],
     encargosVeiculo: Array.isArray(raiz.encargosVeiculo) ? raiz.encargosVeiculo : [],
     baixasVeiculos: Array.isArray(raiz.baixasVeiculos) ? raiz.baixasVeiculos : [],
-    motoristas: Array.isArray(raiz.motoristas) && raiz.motoristas.length > 0
-      ? raiz.motoristas
-      : MOTORISTAS_INICIAIS,
+    motoristas:
+      Array.isArray(raiz.motoristas) && raiz.motoristas.length > 0
+        ? raiz.motoristas
+        : MOTORISTAS_INICIAIS,
     solicitacoesViagem: Array.isArray(raiz.solicitacoesViagem)
       ? raiz.solicitacoesViagem
       : FROTA_FALLBACK.solicitacoesViagem,
@@ -339,10 +341,13 @@ export default function App() {
   const [solKmSaida, setSolKmSaida] = useState("99430");
 
   const [solicitacaoDevolucaoId, setSolicitacaoDevolucaoId] = useState(101);
-  const [kmSaidaForm, setKmSaidaForm] = useState("99430");
+  const [vistoriaMotoristaId, setVistoriaMotoristaId] = useState(1);
+  const [vistoriaVeiculoId, setVistoriaVeiculoId] = useState(1);
+  const [kmSaidaForm, setKmSaidaForm] = useState("");
   const [kmRetornoForm, setKmRetornoForm] = useState("");
   const [ocorrenciasForm, setOcorrenciasForm] = useState("");
-  const [checklistForm, setChecklistForm] = useState(criarChecklistPadrao);
+  const [checklistSaidaForm, setChecklistSaidaForm] = useState(criarChecklistVazio);
+  const [checklistRetornoForm, setChecklistRetornoForm] = useState(criarChecklistVazio);
 
   const [veiculoParaBaixa, setVeiculoParaBaixa] = useState(null);
   const [motivoBaixa, setMotivoBaixa] = useState("VENDA");
@@ -697,7 +702,9 @@ export default function App() {
   };
 
   const abrirModalSolicitacao = (veiculoInicialId) => {
-    const vId = veiculoInicialId || (veiculoSelecionado ? veiculoSelecionado.id : veiculosEmpresa[0]?.id || 1);
+    const vId =
+      veiculoInicialId ||
+      (veiculoSelecionado ? veiculoSelecionado.id : veiculosEmpresa[0]?.id || 1);
     const v = mapaVeiculos[Number(vId)];
     const mId = motoristasEmpresa[0]?.id || 1;
     setSolMotoristaId(mId);
@@ -724,7 +731,8 @@ export default function App() {
       kmSaida: kmSaidaNum,
       kmRetorno: null,
       ocorrencias: "",
-      checklist: criarChecklistPadrao(),
+      checklistSaida: criarChecklistVazio(),
+      checklistRetorno: criarChecklistVazio(),
       status: "EM_CURSO",
       dataDevolucao: null,
     };
@@ -733,15 +741,20 @@ export default function App() {
       ...prev,
       solicitacoesViagem: [nova, ...(prev.solicitacoesViagem || [])],
       veiculos: prev.veiculos.map((v) =>
-        Number(v.id) === vId ? { ...v, status: "Em rota", kmAtual: Math.max(Number(v.kmAtual || 0), kmSaidaNum) } : v
+        Number(v.id) === vId
+          ? { ...v, status: "Em rota", kmAtual: Math.max(Number(v.kmAtual || 0), kmSaidaNum) }
+          : v
       ),
     }));
 
     setSolicitacaoDevolucaoId(nova.id);
+    setVistoriaMotoristaId(mId);
+    setVistoriaVeiculoId(vId);
     setKmSaidaForm(String(nova.kmSaida));
     setKmRetornoForm("");
     setOcorrenciasForm("");
-    setChecklistForm(criarChecklistPadrao());
+    setChecklistSaidaForm(criarChecklistVazio());
+    setChecklistRetornoForm(criarChecklistVazio());
     setModalSolicitacaoAberto(false);
     setModuloAtivo("devolucao");
     setAbaAtiva("dashboard");
@@ -751,63 +764,74 @@ export default function App() {
   const abrirDevolucaoSolicitacao = (sol) => {
     if (!sol) return;
     setSolicitacaoDevolucaoId(sol.id);
-    setKmSaidaForm(String(sol.kmSaida ?? 0));
+    setVistoriaMotoristaId(Number(sol.motoristaId || motoristasEmpresa[0]?.id || 1));
+    setVistoriaVeiculoId(Number(sol.veiculoId || veiculosEmpresa[0]?.id || 1));
+    setKmSaidaForm(sol.kmSaida != null ? String(sol.kmSaida) : "");
     setKmRetornoForm(sol.kmRetorno != null ? String(sol.kmRetorno) : "");
     setOcorrenciasForm(sol.ocorrencias || "");
-    setChecklistForm({ ...criarChecklistPadrao(), ...(sol.checklist || {}) });
+    setChecklistSaidaForm({ ...criarChecklistVazio(), ...(sol.checklistSaida || {}) });
+    setChecklistRetornoForm({ ...criarChecklistVazio(), ...(sol.checklistRetorno || {}) });
     setModuloAtivo("devolucao");
     setAbaAtiva("dashboard");
   };
 
   const confirmarDevolucaoEVistoria = (e) => {
     e.preventDefault();
-    const solAlvo = solicitacoesEmpresa.find((s) => Number(s.id) === Number(solicitacaoDevolucaoId));
-    if (!solAlvo) {
-      notificar("Selecione uma solicitação para registrar a devolução.");
-      return;
-    }
+    const solAlvo = solicitacoesEmpresa.find(
+      (s) => Number(s.id) === Number(solicitacaoDevolucaoId)
+    );
+    const vId = Number(vistoriaVeiculoId || solAlvo?.veiculoId || 0);
+    const mId = Number(vistoriaMotoristaId || solAlvo?.motoristaId || 0);
     const saidaNum = Number(kmSaidaForm || 0);
     const retornoNum = Number(kmRetornoForm || 0);
-    if (retornoNum < saidaNum) {
+
+    if (kmRetornoForm !== "" && retornoNum < saidaNum) {
       notificar("O KM de retorno não pode ser menor que o KM de saída.");
       return;
     }
 
-    const itensReprovados = CHECKLIST_ITENS.filter((item) => !checklistForm[item.id]);
     const hoje = new Date().toISOString().slice(0, 10);
 
-    setFrotaBase((prev) => ({
-      ...prev,
-      solicitacoesViagem: (prev.solicitacoesViagem || []).map((s) =>
-        Number(s.id) === Number(solAlvo.id)
-          ? {
-              ...s,
-              kmSaida: saidaNum,
-              kmRetorno: retornoNum,
-              ocorrencias: ocorrenciasForm.trim(),
-              checklist: { ...checklistForm },
-              status: "DEVOLVIDA",
-              dataDevolucao: hoje,
-            }
-          : s
-      ),
-      veiculos: prev.veiculos.map((v) =>
-        Number(v.id) === Number(solAlvo.veiculoId)
-          ? {
-              ...v,
-              kmAtual: retornoNum,
-              status: itensReprovados.length > 0 ? "Em manutenção" : "Ativo",
-              revisaoPendente: itensReprovados.length > 0 ? true : v.revisaoPendente,
-            }
-          : v
-      ),
-    }));
+    setFrotaBase((prev) => {
+      const listaAtual = prev.solicitacoesViagem || [];
+      const existe = solAlvo && listaAtual.some((s) => Number(s.id) === Number(solAlvo.id));
+      const atualizada = {
+        id: solAlvo?.id || Date.now(),
+        empresaId,
+        codigo: solAlvo?.codigo || `SOL-${String(Date.now()).slice(-4)}`,
+        motoristaId: mId,
+        veiculoId: vId,
+        destino: solAlvo?.destino || "Vistoria e devolução",
+        dataSaida: solAlvo?.dataSaida || hoje,
+        kmSaida: saidaNum,
+        kmRetorno: kmRetornoForm === "" ? null : retornoNum,
+        ocorrencias: ocorrenciasForm.trim(),
+        checklistSaida: { ...checklistSaidaForm },
+        checklistRetorno: { ...checklistRetornoForm },
+        status: "DEVOLVIDA",
+        dataDevolucao: hoje,
+      };
 
-    notificar(
-      itensReprovados.length > 0
-        ? `Devolução registrada com ${itensReprovados.length} pendência(s) na vistoria.`
-        : `Devolução e vistoria de ${solAlvo.codigo} concluídas sem pendências.`
-    );
+      const proximasSolicitacoes = existe
+        ? listaAtual.map((s) => (Number(s.id) === Number(solAlvo.id) ? atualizada : s))
+        : [atualizada, ...listaAtual];
+
+      return {
+        ...prev,
+        solicitacoesViagem: proximasSolicitacoes,
+        veiculos: prev.veiculos.map((v) =>
+          Number(v.id) === vId
+            ? {
+                ...v,
+                kmAtual: kmRetornoForm === "" ? v.kmAtual : retornoNum,
+                status: "Ativo",
+              }
+            : v
+        ),
+      };
+    });
+
+    notificar("Devolução e vistoria (saída/retorno) registradas.");
   };
 
   const abrirModalBaixaVeiculo = (veiculo) => {
@@ -1137,29 +1161,40 @@ export default function App() {
   const renderPainelDevolucaoEVistoria = () => {
     const solAtual =
       solicitacoesEmpresa.find((s) => Number(s.id) === Number(solicitacaoDevolucaoId)) ||
-      solicitacoesEmpresa[0] ||
       null;
 
-    const kmRodados = Math.max(0, Number(kmRetornoForm || 0) - Number(kmSaidaForm || 0));
+    const kmRodados =
+      kmRetornoForm !== ""
+        ? Math.max(0, Number(kmRetornoForm || 0) - Number(kmSaidaForm || 0))
+        : 0;
 
     return (
-      <section className="panel" style={{ marginBottom: 18 }}>
+      <section className="panel folha-vistoria-print" style={{ marginBottom: 18 }}>
         <div className="dash-card-header">
           <div>
             <h2 style={{ margin: 0 }}>
-              Devolução e Checklist de Vistoria {solAtual ? `— ${solAtual.codigo}` : ""}
+              Folha de Vistoria e Devolução {solAtual ? `— ${solAtual.codigo}` : ""}
             </h2>
-            <p className="muted">
-              Anotação de KM de saída e retorno, ocorrências do trajeto e vistoria na devolução.
+            <p className="muted no-print">
+              O motorista preenche motorista, veículo, KM de saída/retorno, ocorrências e marca a vistoria na saída e no retorno.
             </p>
           </div>
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={() => abrirModalSolicitacao(veiculoSelecionado?.id)}
-          >
-            Nova Solicitação
-          </button>
+          <div className="no-print" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => window.print()}
+            >
+              Imprimir Folha
+            </button>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => abrirModalSolicitacao(veiculoSelecionado?.id)}
+            >
+              Nova Solicitação
+            </button>
+          </div>
         </div>
 
         <form onSubmit={confirmarDevolucaoEVistoria}>
@@ -1172,7 +1207,7 @@ export default function App() {
             }}
           >
             <label style={{ display: "grid", gap: 4, fontSize: "0.88rem", fontWeight: 600 }}>
-              Solicitação / Motorista / Veículo
+              Solicitação vinculada
               <select
                 value={solAtual ? solAtual.id : ""}
                 onChange={(e) => {
@@ -1182,20 +1217,64 @@ export default function App() {
                 }}
                 style={{ padding: 9, borderRadius: 8, border: "1px solid var(--borda)" }}
               >
+                <option value="">Preenchimento avulso</option>
                 {solicitacoesEmpresa.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.codigo} · {nomeDoMotorista(s.motoristaId)} · {nomeDoVeiculo(s.veiculoId)}
+                    {s.codigo} ({s.status})
                   </option>
                 ))}
               </select>
             </label>
 
             <label style={{ display: "grid", gap: 4, fontSize: "0.88rem", fontWeight: 600 }}>
+              Motorista (quem preenche)
+              <select
+                required
+                value={vistoriaMotoristaId}
+                onChange={(e) => setVistoriaMotoristaId(Number(e.target.value))}
+                style={{ padding: 9, borderRadius: 8, border: "1px solid var(--borda)" }}
+              >
+                {motoristasEmpresa.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.nome} — CNH {m.modalidadeCnh}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label style={{ display: "grid", gap: 4, fontSize: "0.88rem", fontWeight: 600 }}>
+              Veículo (quem preenche)
+              <select
+                required
+                value={vistoriaVeiculoId}
+                onChange={(e) => setVistoriaVeiculoId(Number(e.target.value))}
+                style={{ padding: 9, borderRadius: 8, border: "1px solid var(--borda)" }}
+              >
+                {veiculosEmpresa.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.placa} — {v.modelo}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
+              gap: 12,
+              marginBottom: 14,
+            }}
+          >
+            <label style={{ display: "grid", gap: 4, fontSize: "0.88rem", fontWeight: 600 }}>
               KM de saída
               <input
                 type="number"
+                required
                 value={kmSaidaForm}
                 onChange={(e) => setKmSaidaForm(e.target.value)}
+                placeholder="Ex.: 99430"
                 style={{ padding: 9, borderRadius: 8, border: "1px solid var(--borda)" }}
               />
             </label>
@@ -1204,7 +1283,6 @@ export default function App() {
               KM de retorno
               <input
                 type="number"
-                required
                 value={kmRetornoForm}
                 onChange={(e) => setKmRetornoForm(e.target.value)}
                 placeholder="Ex.: 99850"
@@ -1221,55 +1299,63 @@ export default function App() {
           </div>
 
           <label style={{ display: "grid", gap: 4, fontSize: "0.88rem", fontWeight: 600, marginBottom: 14 }}>
-            Ocorrências do trajeto
+            Ocorrências do trajeto (preenchido pelo motorista)
             <textarea
               rows={3}
               value={ocorrenciasForm}
               onChange={(e) => setOcorrenciasForm(e.target.value)}
-              placeholder="Descreva avarias, atrasos, multas, barulhos ou intercorrências da viagem..."
+              placeholder="Descreva avarias, atrasos, multas, barulhos ou intercorrências do trajeto..."
               style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)", fontFamily: "inherit" }}
             />
           </label>
 
-          <h3 style={{ color: "var(--azul-marinho)", fontSize: "1rem", marginBottom: 10 }}>
-            Checklist de Vistoria de Devolução do Veículo
+          <h3 style={{ color: "var(--azul-marinho)", fontSize: "1rem", marginBottom: 8 }}>
+            Checklist de Vistoria — 2 Momentos (Saída e Retorno)
           </h3>
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
-              gap: 10,
-              marginBottom: 16,
-            }}
-          >
-            {CHECKLIST_ITENS.map((item) => (
-              <label
-                key={item.id}
-                style={{
-                  display: "flex",
-                  gap: 8,
-                  alignItems: "center",
-                  padding: "10px 12px",
-                  borderRadius: 8,
-                  border: "1px solid var(--borda)",
-                  background: checklistForm[item.id] ? "#f8fafc" : "#fef2f2",
-                  fontSize: "0.88rem",
-                  cursor: "pointer",
-                }}
-              >
-                <input
-                  type="checkbox"
-                  checked={Boolean(checklistForm[item.id])}
-                  onChange={(e) =>
-                    setChecklistForm((prev) => ({
-                      ...prev,
-                      [item.id]: e.target.checked,
-                    }))
-                  }
-                />
-                <span>{item.label}</span>
-              </label>
-            ))}
+
+          <div className="table-wrap" style={{ marginBottom: 16 }}>
+            <table>
+              <thead>
+                <tr>
+                  <th>Item de Vistoria</th>
+                  <th style={{ width: 120, textAlign: "center" }}>Saída</th>
+                  <th style={{ width: 120, textAlign: "center" }}>Retorno</th>
+                </tr>
+              </thead>
+              <tbody>
+                {CHECKLIST_ITENS.map((item) => (
+                  <tr key={item.id}>
+                    <td>{item.label}</td>
+                    <td style={{ textAlign: "center" }}>
+                      <input
+                        type="checkbox"
+                        aria-label={`${item.label} - Saída`}
+                        checked={Boolean(checklistSaidaForm[item.id])}
+                        onChange={(e) =>
+                          setChecklistSaidaForm((prev) => ({
+                            ...prev,
+                            [item.id]: e.target.checked,
+                          }))
+                        }
+                      />
+                    </td>
+                    <td style={{ textAlign: "center" }}>
+                      <input
+                        type="checkbox"
+                        aria-label={`${item.label} - Retorno`}
+                        checked={Boolean(checklistRetornoForm[item.id])}
+                        onChange={(e) =>
+                          setChecklistRetornoForm((prev) => ({
+                            ...prev,
+                            [item.id]: e.target.checked,
+                          }))
+                        }
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
 
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>
@@ -3018,11 +3104,11 @@ export default function App() {
 
       <main className="conteudo-principal">
         {mensagemToast && (
-          <p className="aviso-carregando">{mensagemToast}</p>
+          <p className="aviso-carregando no-print">{mensagemToast}</p>
         )}
 
         {carregando && (
-          <p className="aviso-carregando">Carregando base da frota...</p>
+          <p className="aviso-carregando no-print">Carregando base da frota...</p>
         )}
 
         {abaAtiva === "dashboard" && (
@@ -3086,22 +3172,24 @@ export default function App() {
               <div className="workspace-conteudo">
                 {renderConteudoModulo()}
 
-                <DashboardExecutivoPanel
-                  dadosFrota={frotaBase}
-                  empresaId={empresaAtual.id}
-                  empresaNome={empresaAtual.nome}
-                  moeda={moeda}
-                  taxaEur={taxaEur}
-                  periodoMes={periodoDashboard}
-                  onChangePeriodo={setPeriodoDashboard}
-                  onAbrirRelatorio={handleAbrirRelatorioDoDashboard}
-                  dtoResumo={{
-                    origem: origemDados,
-                    moduloAtivo,
-                    veiculoSelecionadoId,
-                    perfilLogado,
-                  }}
-                />
+                <div className={moduloAtivo === "devolucao" ? "no-print" : undefined}>
+                  <DashboardExecutivoPanel
+                    dadosFrota={frotaBase}
+                    empresaId={empresaAtual.id}
+                    empresaNome={empresaAtual.nome}
+                    moeda={moeda}
+                    taxaEur={taxaEur}
+                    periodoMes={periodoDashboard}
+                    onChangePeriodo={setPeriodoDashboard}
+                    onAbrirRelatorio={handleAbrirRelatorioDoDashboard}
+                    dtoResumo={{
+                      origem: origemDados,
+                      moduloAtivo,
+                      veiculoSelecionadoId,
+                      perfilLogado,
+                    }}
+                  />
+                </div>
               </div>
             </div>
           </>
