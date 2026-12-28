@@ -1,16 +1,12 @@
 import React, { useState } from "react";
-
-const LIMITES_NIVEL = {
-  1: 3,
-  2: 15,
-  3: 100,
-};
+import { gerarCodigoEmpresa, NIVEIS_ACESSO_EMPRESA } from "../auth/acessoRegras";
 
 export default function PainelGestorSistema({
   empresas = [],
   onCadastrarEmpresa,
   onLigarNivelEmpresa,
   onEnviarAcessoEmail,
+  onMigrarCodigoEmpresa,
 }) {
   const [modalAberto, setModalAberto] = useState(false);
   const [nome, setNome] = useState("");
@@ -18,11 +14,16 @@ export default function PainelGestorSistema({
   const [email, setEmail] = useState("");
   const [nivel, setNivel] = useState(1);
 
+  const proximoCodigoPreview = gerarCodigoEmpresa(empresas);
+
   const submeter = (e) => {
     e.preventDefault();
     if (!nome.trim() || !email.trim()) return;
+    const codigoId = gerarCodigoEmpresa(empresas);
+
     onCadastrarEmpresa?.({
-      id: Date.now(),
+      id: codigoId,
+      codigoId,
       nome: nome.trim(),
       cnpj: cnpj.trim(),
       email: email.trim().toLowerCase(),
@@ -31,6 +32,7 @@ export default function PainelGestorSistema({
       status: "ATIVA",
       convite: null,
     });
+
     setNome("");
     setCnpj("");
     setEmail("");
@@ -43,7 +45,9 @@ export default function PainelGestorSistema({
       <div className="dash-card-header">
         <div>
           <h2 style={{ margin: 0 }}>Gestor do Sistema — Empresas e Acessos</h2>
-          <p className="muted">Cadastre a empresa, ligue o nível 1, 2 ou 3 e envie o acesso para o e-mail cadastrado.</p>
+          <p className="muted">
+            Cadastre a empresa (ID automático ex.: <strong>{proximoCodigoPreview}</strong>), ligue o nível 1, 2 ou 3 e envie o acesso para o e-mail cadastrado.
+          </p>
         </div>
         <button type="button" className="btn-primary" onClick={() => setModalAberto(true)}>
           Cadastrar Empresa
@@ -54,6 +58,7 @@ export default function PainelGestorSistema({
         <table>
           <thead>
             <tr>
+              <th>ID / Empresa</th>
               <th>Empresa</th>
               <th>E-mail</th>
               <th>Nível</th>
@@ -63,42 +68,61 @@ export default function PainelGestorSistema({
             </tr>
           </thead>
           <tbody>
-            {empresas.map((emp) => (
-              <tr key={emp.id}>
-                <td><strong>{emp.nome}</strong></td>
-                <td>{emp.email}</td>
-                <td>Nível {emp.nivel} ({LIMITES_NIVEL[emp.nivel] ?? "—"} veíc.)</td>
-                <td>{emp.nivelAtivo ? "Ligado" : "Desligado"}</td>
-                <td>{emp.convite?.token ? `${emp.convite.statusEnvio} (${emp.convite.token})` : "Pendente"}</td>
-                <td>
-                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                    <select
-                      value={emp.nivel}
-                      onChange={(e) => onLigarNivelEmpresa?.(emp.id, Number(e.target.value), emp.nivelAtivo)}
-                    >
-                      <option value={1}>Nível 1</option>
-                      <option value={2}>Nível 2</option>
-                      <option value={3}>Nível 3</option>
-                    </select>
-                    <button
-                      type="button"
-                      className="btn-secondary"
-                      onClick={() => onLigarNivelEmpresa?.(emp.id, emp.nivel, !emp.nivelAtivo)}
-                    >
-                      {emp.nivelAtivo ? "Desligar Nível" : "Ligar Nível de Acesso"}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-primary"
-                      disabled={!emp.nivelAtivo}
-                      onClick={() => onEnviarAcessoEmail?.(emp)}
-                    >
-                      Enviar Acesso por E-mail
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
+            {empresas.map((emp) => {
+              const codigoAtual = String(emp.codigoId || emp.id);
+              const idAntigoGigante = /^\d{10,}$/.test(codigoAtual);
+
+              return (
+                <tr key={codigoAtual}>
+                  <td>
+                    <strong>{codigoAtual}</strong>
+                    {idAntigoGigante && onMigrarCodigoEmpresa && (
+                      <div style={{ marginTop: 4 }}>
+                        <button
+                          type="button"
+                          className="btn-secondary"
+                          onClick={() => onMigrarCodigoEmpresa(emp.id)}
+                        >
+                          Gerar ID Curto
+                        </button>
+                      </div>
+                    )}
+                  </td>
+                  <td><strong>{emp.nome}</strong></td>
+                  <td>{emp.email}</td>
+                  <td>Nível {emp.nivel} ({NIVEIS_ACESSO_EMPRESA[emp.nivel]?.limiteVeiculos ?? "—"} veíc.)</td>
+                  <td>{emp.nivelAtivo ? "Ligado" : "Desligado"}</td>
+                  <td>{emp.convite?.token ? `${emp.convite.statusEnvio} (${emp.convite.token})` : "Pendente"}</td>
+                  <td>
+                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                      <select
+                        value={emp.nivel}
+                        onChange={(e) => onLigarNivelEmpresa?.(emp.id, Number(e.target.value), emp.nivelAtivo)}
+                      >
+                        <option value={1}>Nível 1</option>
+                        <option value={2}>Nível 2</option>
+                        <option value={3}>Nível 3</option>
+                      </select>
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        onClick={() => onLigarNivelEmpresa?.(emp.id, emp.nivel, !emp.nivelAtivo)}
+                      >
+                        {emp.nivelAtivo ? "Desligar Nível" : "Ligar Nível de Acesso"}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-primary"
+                        disabled={!emp.nivelAtivo}
+                        onClick={() => onEnviarAcessoEmail?.(emp)}
+                      >
+                        Enviar Acesso por E-mail
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -107,6 +131,9 @@ export default function PainelGestorSistema({
         <div role="dialog" aria-modal="true" className="modal-backdrop" onClick={() => setModalAberto(false)}>
           <form className="panel" style={{ maxWidth: 460, width: "100%" }} onSubmit={submeter} onClick={(e) => e.stopPropagation()}>
             <h3 style={{ marginTop: 0 }}>Cadastrar Empresa</h3>
+            <p className="muted" style={{ marginTop: 0 }}>
+              ID gerado automaticamente ao salvar: <strong>{proximoCodigoPreview}</strong>
+            </p>
             <div style={{ display: "grid", gap: 10, marginBottom: 14 }}>
               <label>Nome da empresa<input required value={nome} onChange={(e) => setNome(e.target.value)} /></label>
               <label>CNPJ<input value={cnpj} onChange={(e) => setCnpj(e.target.value)} /></label>

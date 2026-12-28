@@ -6,7 +6,9 @@ import PainelGestorSistema from "./components/PainelGestorSistema";
 import { SessaoProvider, useSessao } from "./auth/SessaoContext";
 import { PAPEIS, PLANOS_EMPRESA } from "./auth/permissoes";
 import {
+  buscarEmpresaPorCodigo,
   enviarConviteAcessoEmpresa,
+  gerarCodigoEmpresa,
   NIVEIS_ACESSO_EMPRESA,
   podeGerenciarEquipe,
   podeVerRelatorios,
@@ -88,14 +90,14 @@ const DEMO_MODULOS = {
 };
 
 const MOTORISTAS_INICIAIS = [
-  { id: 1, empresaId: 10, nome: "Carlos Eduardo Mendes", cnh: "04128977310", modalidadeCnh: "E", validadeCnh: "2028-09-15", telefone: "(34) 99911-2233", ativo: true },
-  { id: 2, empresaId: 10, nome: "Roberto Alves Souza", cnh: "08834112095", modalidadeCnh: "D", validadeCnh: "2026-11-30", telefone: "(34) 99844-5566", ativo: true },
+  { id: 1, empresaId: "012026", nome: "Carlos Eduardo Mendes", cnh: "04128977310", modalidadeCnh: "E", validadeCnh: "2028-09-15", telefone: "(34) 99911-2233", ativo: true },
+  { id: 2, empresaId: "012026", nome: "Roberto Alves Souza", cnh: "08834112095", modalidadeCnh: "D", validadeCnh: "2026-11-30", telefone: "(34) 99844-5566", ativo: true },
 ];
 
 const USUARIOS_INICIAIS = [
-  { id: 1, empresaId: 10, nome: "Pedro Margatto", email: "diretor@margatto.com.br", perfil: "diretor", ativo: true },
-  { id: 2, empresaId: 10, nome: "Coordenação Operacional", email: "gerente@margatto.com.br", perfil: "gerente", ativo: true },
-  { id: 3, empresaId: 10, nome: "Operador de Pátio", email: "executor@margatto.com.br", perfil: "executor", ativo: true },
+  { id: 1, empresaId: "012026", nome: "Pedro Margatto", email: "diretor@margatto.com.br", perfil: "diretor", ativo: true },
+  { id: 2, empresaId: "012026", nome: "Coordenação Operacional", email: "gerente@margatto.com.br", perfil: "gerente", ativo: true },
+  { id: 3, empresaId: "012026", nome: "Operador de Pátio", email: "executor@margatto.com.br", perfil: "executor", ativo: true },
 ];
 
 const ACOES_OPERACAO = [
@@ -135,30 +137,24 @@ const MENU_LATERAL = [
 
 const FROTA_FALLBACK = {
   veiculos: [
-    { id: 1, empresaId: 10, placa: "ABC-1D23", modelo: "Volvo FH 540", status: "Ativo", kmAtual: 99430, revisaoPendente: true },
-    { id: 2, empresaId: 10, placa: "DEF-4G56", modelo: "Scania R 450", status: "Em rota", kmAtual: 62340, revisaoPendente: false },
+    { id: 1, empresaId: "012026", placa: "ABC-1D23", modelo: "Volvo FH 540", status: "Ativo", kmAtual: 99430, revisaoPendente: true },
+    { id: 2, empresaId: "012026", placa: "DEF-4G56", modelo: "Scania R 450", status: "Em rota", kmAtual: 62340, revisaoPendente: false },
   ],
   abastecimentos: [
-    { id: 1, empresaId: 10, veiculoId: 1, data: "2026-12-18", tipo: "GASOLINA", quantidade: 42.5, valorTotal: 255.0 },
-    { id: 2, empresaId: 10, veiculoId: 2, data: "2026-12-20", tipo: "DIESEL", quantidade: 65.0, valorTotal: 396.5 },
-    { id: 3, empresaId: 10, veiculoId: 1, data: "2026-12-22", tipo: "ELETRICA", quantidade: 98.0, valorTotal: 88.2 },
+    { id: 1, empresaId: "012026", veiculoId: 1, data: "2026-12-18", tipo: "GASOLINA", quantidade: 42.5, valorTotal: 255.0 },
+    { id: 2, empresaId: "012026", veiculoId: 2, data: "2026-12-20", tipo: "DIESEL", quantidade: 65.0, valorTotal: 396.5 },
+    { id: 3, empresaId: "012026", veiculoId: 1, data: "2026-12-22", tipo: "ELETRICA", quantidade: 98.0, valorTotal: 88.2 },
   ],
   trocasOleo: [
-    {
-      id: 1, empresaId: 10, veiculoId: 1, dataTroca: "2026-07-01", kmTroca: 88000,
-      intervaloDias: 180, intervaloKm: 15000, oleo: "15W40 Sintético", valorTotal: 890.0,
-    },
-    {
-      id: 2, empresaId: 10, veiculoId: 2, dataTroca: "2026-11-15", kmTroca: 52000,
-      intervaloDias: 180, intervaloKm: 15000, oleo: "15W40 Semi-Sintético", valorTotal: 760.0,
-    },
+    { id: 1, empresaId: "012026", veiculoId: 1, dataTroca: "2026-07-01", kmTroca: 88000, intervaloDias: 180, intervaloKm: 15000, oleo: "15W40 Sintético", valorTotal: 890.0 },
+    { id: 2, empresaId: "012026", veiculoId: 2, dataTroca: "2026-11-15", kmTroca: 52000, intervaloDias: 180, intervaloKm: 15000, oleo: "15W40 Semi-Sintético", valorTotal: 760.0 },
   ],
   manutencoes: [
-    { id: 1, empresaId: 10, veiculoId: 1, data: "2026-12-10", categoria: "REVISAO_MAO_DE_OBRA", descricao: "Revisão de freios e pneus", valorMaoObra: 450.0, valorTotal: 1450.0 },
+    { id: 1, empresaId: "012026", veiculoId: 1, data: "2026-12-10", categoria: "REVISAO_MAO_DE_OBRA", descricao: "Revisão de freios e pneus", valorMaoObra: 450.0, valorTotal: 1450.0 },
   ],
   pneus: [
-    { id: 1, empresaId: 10, veiculoId: 1, data: "2026-12-05", posicao: "Dianteiro Esquerdo", medida: "295/80 R22.5", marca: "Michelin", kmTroca: 98000, valorTotal: 2450.0 },
-    { id: 2, empresaId: 10, veiculoId: 2, data: "2026-12-12", posicao: "Tração Direita Interna", medida: "295/80 R22.5", marca: "Pirelli", kmTroca: 61500, valorTotal: 2190.0 },
+    { id: 1, empresaId: "012026", veiculoId: 1, data: "2026-12-05", posicao: "Dianteiro Esquerdo", medida: "295/80 R22.5", marca: "Michelin", kmTroca: 98000, valorTotal: 2450.0 },
+    { id: 2, empresaId: "012026", veiculoId: 2, data: "2026-12-12", posicao: "Tração Direita Interna", medida: "295/80 R22.5", marca: "Pirelli", kmTroca: 61500, valorTotal: 2190.0 },
   ],
   baterias: [],
   encargosVeiculo: [],
@@ -168,7 +164,7 @@ const FROTA_FALLBACK = {
   motoristas: MOTORISTAS_INICIAIS,
   solicitacoesViagem: [
     {
-      id: 101, empresaId: 10, codigo: "SOL-101", motoristaId: 1, veiculoId: 1,
+      id: 101, empresaId: "012026", codigo: "SOL-101", motoristaId: 1, veiculoId: 1,
       destino: "Uberaba -> Belo Horizonte", dataSaida: "2026-12-26", kmSaida: 99430,
       kmRetorno: null, kmPercorridos: null, ocorrencias: "", checklistSaida: {},
       checklistRetorno: {}, status: "EM_CURSO", dataDevolucao: null,
@@ -179,14 +175,17 @@ const FROTA_FALLBACK = {
 function normalizarEmpresasSaas(lista) {
   const base = Array.isArray(lista) && lista.length > 0
     ? lista
-    : [{ id: 10, nome: "Margatto's Transportes (#10)", planoCodigo: "NIVEL_4", status: "ATIVA" }];
+    : [{ id: "012026", codigoId: "012026", nome: "Margatto's Transportes", planoCodigo: "NIVEL_3", status: "ATIVA" }];
 
   return base.map((emp) => {
+    const codigoId = String(emp.codigoId || emp.id || "012026").trim();
     const nivelInferido =
       Number(emp.nivel) ||
       (emp.planoCodigo === "NIVEL_1" ? 1 : emp.planoCodigo === "NIVEL_2" ? 2 : 3);
     return {
       ...emp,
+      id: codigoId,
+      codigoId,
       email: emp.email || "diretor@margatto.com.br",
       nivel: [1, 2, 3].includes(nivelInferido) ? nivelInferido : 3,
       nivelAtivo: emp.nivelAtivo !== undefined ? Boolean(emp.nivelAtivo) : emp.status !== "SUSPENSA",
@@ -233,7 +232,6 @@ function avaliarAlertaOleo(troca, kmAtualVeiculo) {
   const dataVenc = somarDiasIso(troca.dataTroca || hojeIso, troca.intervaloDias || 180);
   const kmVenc = Number(troca.kmTroca || 0) + Number(troca.intervaloKm || 15000);
   const kmAtual = Number(kmAtualVeiculo || 0);
-
   const diasRestantes = Math.ceil((new Date(`${dataVenc}T12:00:00`) - new Date(`${hojeIso}T12:00:00`)) / 86400000);
   const kmRestantes = kmVenc - kmAtual;
 
@@ -254,7 +252,6 @@ function avaliarAlertaOleo(troca, kmAtualVeiculo) {
     nivel = "PROXIMO";
     resumo = `Vence em ${diasRestantes}d / ${kmRestantes.toLocaleString("pt-BR")} km`;
   }
-
   return { dataVenc, kmVenc, diasRestantes, kmRestantes, nivel, resumo };
 }
 
@@ -277,8 +274,7 @@ function labelMotivoBaixa(motivoId) {
 function statusCnh(validade) {
   if (!validade) return { texto: "Sem data", vencida: false };
   const hoje = new Date().toISOString().slice(0, 10);
-  if (validade < hoje) return { texto: "Vencida", vencida: true };
-  return { texto: "Válida", vencida: false };
+  return validade < hoje ? { texto: "Vencida", vencida: true } : { texto: "Válida", vencida: false };
 }
 
 function mapearPerfilParaPapelSaas(perfil) {
@@ -297,6 +293,7 @@ function AppConteudo() {
   const [logado, setLogado] = useState(false);
   const [modalLoginAberto, setModalLoginAberto] = useState(false);
   const [destinoPosLogin, setDestinoPosLogin] = useState({ modulo: "veiculos", aba: "operacao" });
+  const [idEmpresaLogin, setIdEmpresaLogin] = useState("");
   const [usuarioLogin, setUsuarioLogin] = useState("gestor@margatto.com.br");
   const [senhaLogin, setSenhaLogin] = useState("••••••••");
   const [perfilLogado, setPerfilLogado] = useState("super_admin");
@@ -308,7 +305,7 @@ function AppConteudo() {
     [saasState.empresas]
   );
 
-  const [empresaId, setEmpresaId] = useState(empresasDisponiveis[0]?.id ?? 10);
+  const [empresaId, setEmpresaId] = useState(empresasDisponiveis[0]?.id ?? "012026");
   const [moeda, setMoeda] = useState("BRL");
   const [taxaEur] = useState(0.16);
   const [abaAtiva, setAbaAtiva] = useState("operacao");
@@ -321,7 +318,6 @@ function AppConteudo() {
   const [mensagemToast, setMensagemToast] = useState("");
   const [buscaVeiculoConsulta, setBuscaVeiculoConsulta] = useState("");
   const [buscaMotoristaConsulta, setBuscaMotoristaConsulta] = useState("");
-
   const [confirmacaoExclusao, setConfirmacaoExclusao] = useState(null);
 
   const [usuarios, setUsuarios] = useState(USUARIOS_INICIAIS);
@@ -450,33 +446,24 @@ function AppConteudo() {
   }, [saasState]);
 
   const empresaEfetivaId = useMemo(() => {
-    const fallbackId = empresasDisponiveis[0]?.id ?? 10;
+    const fallbackId = empresasDisponiveis[0]?.id ?? "012026";
     const resolvida = empresaEfetiva(empresaId);
-    return resolvida ?? fallbackId;
+    return String(resolvida ?? fallbackId);
   }, [empresaEfetiva, empresaId, empresasDisponiveis]);
 
   useEffect(() => {
-    if (!isSuperAdmin && usuario?.empresaId && Number(empresaId) !== Number(usuario.empresaId)) {
-      setEmpresaId(Number(usuario.empresaId));
+    if (!isSuperAdmin && usuario?.empresaId && String(empresaId) !== String(usuario.empresaId)) {
+      setEmpresaId(String(usuario.empresaId));
     }
   }, [isSuperAdmin, usuario, empresaId]);
 
-  // Guarda estrita: Executor nunca permanece em Dashboard, Relatórios ou BI Suite
   useEffect(() => {
     if (!podeRelatorios) {
-      if (abaAtiva === "dashboard" || abaAtiva === "relatorios") {
-        setAbaAtiva("operacao");
-      }
-      if (moduloAtivo === "bi" || moduloAtivo === "relatorios") {
-        setModuloAtivo("veiculos");
-      }
+      if (abaAtiva === "dashboard" || abaAtiva === "relatorios") setAbaAtiva("operacao");
+      if (moduloAtivo === "bi" || moduloAtivo === "relatorios") setModuloAtivo("veiculos");
     }
-    if (!podeEquipe && abaAtiva === "equipe") {
-      setAbaAtiva("operacao");
-    }
-    if (!isSuperAdmin && abaAtiva === "saas") {
-      setAbaAtiva("operacao");
-    }
+    if (!podeEquipe && abaAtiva === "equipe") setAbaAtiva("operacao");
+    if (!isSuperAdmin && abaAtiva === "saas") setAbaAtiva("operacao");
   }, [podeRelatorios, podeEquipe, isSuperAdmin, abaAtiva, moduloAtivo]);
 
   useEffect(() => {
@@ -523,9 +510,10 @@ function AppConteudo() {
 
   const empresaAtual = useMemo(
     () =>
-      empresasDisponiveis.find((e) => Number(e.id) === Number(empresaEfetivaId)) || {
+      empresasDisponiveis.find((e) => String(e.id) === String(empresaEfetivaId)) || {
         id: empresaEfetivaId,
-        nome: `Empresa #${empresaEfetivaId}`,
+        codigoId: empresaEfetivaId,
+        nome: `Empresa ${empresaEfetivaId}`,
         email: "diretor@margatto.com.br",
         nivel: 1,
         nivelAtivo: true,
@@ -556,7 +544,7 @@ function AppConteudo() {
   );
 
   const veiculosEmpresa = useMemo(
-    () => frotaBase.veiculos.filter((v) => Number(v.empresaId) === Number(empresaEfetivaId)),
+    () => frotaBase.veiculos.filter((v) => String(v.empresaId) === String(empresaEfetivaId)),
     [frotaBase.veiculos, empresaEfetivaId]
   );
 
@@ -572,7 +560,7 @@ function AppConteudo() {
   }, [veiculosEmpresa, buscaVeiculoConsulta]);
 
   const motoristasEmpresa = useMemo(
-    () => (frotaBase.motoristas || []).filter((m) => Number(m.empresaId) === Number(empresaEfetivaId)),
+    () => (frotaBase.motoristas || []).filter((m) => String(m.empresaId) === String(empresaEfetivaId)),
     [frotaBase.motoristas, empresaEfetivaId]
   );
 
@@ -589,12 +577,12 @@ function AppConteudo() {
   }, [motoristasEmpresa, buscaMotoristaConsulta]);
 
   const solicitacoesEmpresa = useMemo(
-    () => (frotaBase.solicitacoesViagem || []).filter((s) => Number(s.empresaId) === Number(empresaEfetivaId)),
+    () => (frotaBase.solicitacoesViagem || []).filter((s) => String(s.empresaId) === String(empresaEfetivaId)),
     [frotaBase.solicitacoesViagem, empresaEfetivaId]
   );
 
   const baixasEmpresa = useMemo(
-    () => (frotaBase.baixasVeiculos || []).filter((b) => Number(b.empresaId) === Number(empresaEfetivaId)),
+    () => (frotaBase.baixasVeiculos || []).filter((b) => String(b.empresaId) === String(empresaEfetivaId)),
     [frotaBase.baixasVeiculos, empresaEfetivaId]
   );
 
@@ -665,7 +653,7 @@ function AppConteudo() {
   const limparMarcacaoVeiculos = () => setVeiculosMarcadosIds([]);
 
   const filtrarPorVeiculo = (lista) => {
-    const daEmpresa = lista.filter((item) => Number(item.empresaId) === Number(empresaEfetivaId));
+    const daEmpresa = lista.filter((item) => String(item.empresaId) === String(empresaEfetivaId));
     if (!veiculoSelecionadoId) return daEmpresa;
     return daEmpresa.filter((item) => Number(item.veiculoId) === Number(veiculoSelecionadoId));
   };
@@ -678,11 +666,11 @@ function AppConteudo() {
   const encargosFiltrados = useMemo(() => filtrarPorVeiculo(frotaBase.encargosVeiculo || []), [frotaBase.encargosVeiculo, empresaEfetivaId, veiculoSelecionadoId]);
   const depreciacoesFiltradas = useMemo(() => filtrarPorVeiculo(frotaBase.depreciacoes || []), [frotaBase.depreciacoes, empresaEfetivaId, veiculoSelecionadoId]);
   const multasFiltradas = useMemo(() => filtrarPorVeiculo(frotaBase.multas || []), [frotaBase.multas, empresaEfetivaId, veiculoSelecionadoId]);
-  const usuariosEmpresa = useMemo(() => usuarios.filter((u) => Number(u.empresaId) === Number(empresaEfetivaId)), [usuarios, empresaEfetivaId]);
+  const usuariosEmpresa = useMemo(() => usuarios.filter((u) => String(u.empresaId) === String(empresaEfetivaId)), [usuarios, empresaEfetivaId]);
 
   const alertasOleoEmpresa = useMemo(() => {
     return (frotaBase.trocasOleo || [])
-      .filter((t) => Number(t.empresaId) === Number(empresaEfetivaId))
+      .filter((t) => String(t.empresaId) === String(empresaEfetivaId))
       .map((t) => {
         const v = mapaVeiculos[Number(t.veiculoId)];
         const alerta = avaliarAlertaOleo(t, v?.kmAtual);
@@ -693,6 +681,7 @@ function AppConteudo() {
 
   const solicitarAcessoSistema = (moduloInicial = "veiculos", abaInicial = "operacao") => {
     setDestinoPosLogin({ modulo: moduloInicial, aba: abaInicial });
+    setIdEmpresaLogin("");
     setErroLogin("");
     setModalLoginAberto(true);
   };
@@ -716,14 +705,14 @@ function AppConteudo() {
       });
       setAbaAtiva("saas");
     } else {
-      const empId = Number(empresaId || empresasDisponiveis[0]?.id || 10);
-      const empAlvo = empresasDisponiveis.find((emp) => Number(emp.id) === empId);
+      const empAlvo = buscarEmpresaPorCodigo(empresasDisponiveis, idEmpresaLogin);
       const validacao = validarAcessoEmpresa(empAlvo);
       if (!validacao.ok) {
-        setErroLogin(validacao.motivo);
+        setErroLogin(empAlvo ? validacao.motivo : "ID / EMPRESA inválido ou não encontrado.");
         return;
       }
 
+      const empId = String(empAlvo.id);
       const papelSaas = mapearPerfilParaPapelSaas(perfilLogado);
       entrar({
         id: `user-${perfilLogado}`,
@@ -750,7 +739,7 @@ function AppConteudo() {
     notificar(
       isGestorSaas
         ? "Sessão iniciada como Gestor do Sistema (SUPER_ADMIN)."
-        : `Sessão iniciada como ${labelPerfil(perfilLogado)} na empresa #${empresaId}.`
+        : `Sessão iniciada como ${labelPerfil(perfilLogado)} na empresa ${idEmpresaLogin.trim()}.`
     );
   };
 
@@ -767,13 +756,16 @@ function AppConteudo() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  // Gestor do Sistema: cadastrar empresa, ligar nível 1/2/3, enviar convite por e-mail
   const handleCadastrarEmpresaSistema = (novaEmpresa) => {
     if (!isSuperAdmin) return;
     const nivel = [1, 2, 3].includes(Number(novaEmpresa.nivel)) ? Number(novaEmpresa.nivel) : 1;
     const planoCodigo = `NIVEL_${nivel}`;
+    const codigoId = String(novaEmpresa.codigoId || gerarCodigoEmpresa(saasState.empresas)).trim();
+
     const registro = {
       ...novaEmpresa,
+      id: codigoId,
+      codigoId,
       nivel,
       planoCodigo,
       limiteVeiculos: NIVEIS_ACESSO_EMPRESA[nivel].limiteVeiculos,
@@ -781,12 +773,54 @@ function AppConteudo() {
       status: "ATIVA",
       convite: null,
     };
+
     setSaasState((prev) => ({
       ...prev,
       empresas: [registro, ...normalizarEmpresasSaas(prev.empresas)],
     }));
-    setEmpresaId(registro.id);
-    notificar(`Empresa "${registro.nome}" cadastrada no Nível ${nivel}. Ligue o nível para enviar o acesso.`);
+    setEmpresaId(codigoId);
+    notificar(`Empresa "${registro.nome}" cadastrada com ID ${codigoId}. Ligue o nível para enviar o acesso.`);
+  };
+
+  const handleMigrarCodigoEmpresa = (idAntigo) => {
+    if (!isSuperAdmin) return;
+    const empresasAtuais = normalizarEmpresasSaas(saasState.empresas);
+    const alvo = empresasAtuais.find((e) => String(e.id) === String(idAntigo));
+    if (!alvo) return;
+
+    const novoCodigo = gerarCodigoEmpresa(empresasAtuais);
+    setSaasState((prev) => ({
+      ...prev,
+      empresas: normalizarEmpresasSaas(prev.empresas).map((emp) =>
+        String(emp.id) === String(idAntigo) ? { ...emp, id: novoCodigo, codigoId: novoCodigo } : emp
+      ),
+      funcionarios: (prev.funcionarios || []).map((f) =>
+        String(f.empresaId) === String(idAntigo) ? { ...f, empresaId: novoCodigo } : f
+      ),
+    }));
+
+    const migrarLista = (lista) =>
+      (lista || []).map((item) =>
+        String(item.empresaId) === String(idAntigo) ? { ...item, empresaId: novoCodigo } : item
+      );
+
+    setFrotaBase((prev) => ({
+      veiculos: migrarLista(prev.veiculos),
+      abastecimentos: migrarLista(prev.abastecimentos),
+      trocasOleo: migrarLista(prev.trocasOleo),
+      manutencoes: migrarLista(prev.manutencoes),
+      pneus: migrarLista(prev.pneus),
+      baterias: migrarLista(prev.baterias),
+      encargosVeiculo: migrarLista(prev.encargosVeiculo),
+      depreciacoes: migrarLista(prev.depreciacoes),
+      multas: migrarLista(prev.multas),
+      baixasVeiculos: migrarLista(prev.baixasVeiculos),
+      motoristas: migrarLista(prev.motoristas),
+      solicitacoesViagem: migrarLista(prev.solicitacoesViagem),
+    }));
+    setUsuarios((prev) => migrarLista(prev));
+    if (String(empresaId) === String(idAntigo)) setEmpresaId(novoCodigo);
+    notificar(`Empresa "${alvo.nome}" migrada para o ID ${novoCodigo}.`);
   };
 
   const handleLigarNivelEmpresaSistema = (idEmp, novoNivel, nivelAtivo) => {
@@ -796,7 +830,7 @@ function AppConteudo() {
     setSaasState((prev) => ({
       ...prev,
       empresas: normalizarEmpresasSaas(prev.empresas).map((emp) =>
-        Number(emp.id) === Number(idEmp)
+        String(emp.id) === String(idEmp)
           ? {
               ...emp,
               nivel,
@@ -808,11 +842,7 @@ function AppConteudo() {
           : emp
       ),
     }));
-    notificar(
-      nivelAtivo
-        ? `Nível ${nivel} LIGADO para a empresa #${idEmp}.`
-        : `Nível de acesso DESLIGADO para a empresa #${idEmp}.`
-    );
+    notificar(nivelAtivo ? `Nível ${nivel} LIGADO para a empresa ${idEmp}.` : `Nível de acesso DESLIGADO para a empresa ${idEmp}.`);
   };
 
   const handleEnviarAcessoEmailSistema = async (empresaAlvo) => {
@@ -829,13 +859,13 @@ function AppConteudo() {
       setSaasState((prev) => ({
         ...prev,
         empresas: normalizarEmpresasSaas(prev.empresas).map((emp) =>
-          Number(emp.id) === Number(empresaAlvo.id) ? { ...emp, convite } : emp
+          String(emp.id) === String(empresaAlvo.id) ? { ...emp, convite } : emp
         ),
       }));
       notificar(
         ENDPOINT_CONVITE_EMAIL
-          ? `Acesso enviado para ${empresaAlvo.email} (${convite.token}).`
-          : `Convite ${convite.token} gerado para ${empresaAlvo.email} (sem endpoint de e-mail configurado).`
+          ? `Acesso enviado para ${empresaAlvo.email} (ID ${empresaAlvo.codigoId || empresaAlvo.id} · ${convite.token}).`
+          : `Convite ${convite.token} gerado para ${empresaAlvo.email} (ID ${empresaAlvo.codigoId || empresaAlvo.id}).`
       );
     } catch (err) {
       notificar(err?.message || "Falha ao enviar acesso por e-mail.");
@@ -848,11 +878,11 @@ function AppConteudo() {
     setSaasState((prev) => ({
       ...prev,
       funcionarios: [
-        { ...novoFunc, papel: papelFunc, empresaId: Number(empresaEfetivaId) },
+        { ...novoFunc, papel: papelFunc, empresaId: String(empresaEfetivaId) },
         ...(prev.funcionarios || []),
       ],
     }));
-    notificar(`${novoFunc.nome} (${papelFunc}) adicionado à empresa #${empresaEfetivaId}.`);
+    notificar(`${novoFunc.nome} (${papelFunc}) adicionado à empresa ${empresaEfetivaId}.`);
   };
 
   const handleAlternarAtivoFuncionarioSaas = (funcId) => {
@@ -860,19 +890,15 @@ function AppConteudo() {
     setSaasState((prev) => ({
       ...prev,
       funcionarios: (prev.funcionarios || []).map((f) =>
-        Number(f.id) === Number(funcId) && Number(f.empresaId) === Number(empresaEfetivaId)
+        Number(f.id) === Number(funcId) && String(f.empresaId) === String(empresaEfetivaId)
           ? { ...f, ativo: f.ativo === false ? true : false }
           : f
       ),
     }));
   };
 
-  // Usuários da empresa (Diretor / Gerente)
   const abrirCadastroUsuario = () => {
-    if (!podeEquipe) {
-      notificar("Apenas Gerente e Diretor podem cadastrar ou alterar usuários.");
-      return;
-    }
+    if (!podeEquipe) return notificar("Apenas Gerente e Diretor podem cadastrar ou alterar usuários.");
     setUsuarioEditandoId(null);
     setNovoUsuarioNome("");
     setNovoUsuarioEmail("");
@@ -881,10 +907,7 @@ function AppConteudo() {
   };
 
   const abrirEditarUsuario = (u) => {
-    if (!podeEquipe) {
-      notificar("Apenas Gerente e Diretor podem atualizar usuários.");
-      return;
-    }
+    if (!podeEquipe) return notificar("Apenas Gerente e Diretor podem atualizar usuários.");
     setUsuarioEditandoId(u.id);
     setNovoUsuarioNome(u.nome || "");
     setNovoUsuarioEmail(u.email || "");
@@ -893,14 +916,8 @@ function AppConteudo() {
   };
 
   const excluirUsuario = (u) => {
-    if (!podeEquipe) {
-      notificar("Apenas Gerente e Diretor podem excluir usuários.");
-      return;
-    }
-    if (usuarios.length <= 1) {
-      notificar("Mantenha ao menos um usuário ativo no sistema.");
-      return;
-    }
+    if (!podeEquipe) return notificar("Apenas Gerente e Diretor podem excluir usuários.");
+    if (usuarios.length <= 1) return notificar("Mantenha ao menos um usuário ativo no sistema.");
     solicitarConfirmacaoExclusao({
       titulo: "Confirmar exclusão de usuário",
       descricao: `Deseja realmente excluir o usuário "${u.nome}"?`,
@@ -924,8 +941,7 @@ function AppConteudo() {
       );
       setModalUsuarioAberto(false);
       setUsuarioEditandoId(null);
-      notificar(`Usuário ${novoUsuarioNome.trim()} atualizado.`);
-      return;
+      return notificar(`Usuário ${novoUsuarioNome.trim()} atualizado.`);
     }
     const novo = { id: Date.now(), empresaId: empresaEfetivaId, nome: novoUsuarioNome.trim(), email: novoUsuarioEmail.trim(), perfil: novoUsuarioPerfil, ativo: true };
     setUsuarios((prev) => [novo, ...prev]);
@@ -933,17 +949,9 @@ function AppConteudo() {
     notificar(`Usuário ${novo.nome} (${labelPerfil(novo.perfil)}) cadastrado.`);
   };
 
-  // Veículos (com trava de plano N1–N4 e status da empresa)
   const abrirCadastroVeiculo = () => {
-    const checagem = validarCadastroVeiculoDaEmpresa({
-      empresa: empresaAtual,
-      veiculos: frotaBase.veiculos,
-      empresaId: empresaEfetivaId,
-    });
-    if (!checagem.permitido) {
-      notificar(checagem.motivo);
-      return;
-    }
+    const checagem = validarCadastroVeiculoDaEmpresa({ empresa: empresaAtual, veiculos: frotaBase.veiculos, empresaId: empresaEfetivaId });
+    if (!checagem.permitido) return notificar(checagem.motivo);
     setVeiculoEditandoId(null);
     setNovaPlaca("");
     setNovoModelo("");
@@ -978,19 +986,10 @@ function AppConteudo() {
       }));
       setModalCadastroVeiculoAberto(false);
       setVeiculoEditandoId(null);
-      notificar(`Veículo ${placaLimpa} atualizado.`);
-      return;
+      return notificar(`Veículo ${placaLimpa} atualizado.`);
     }
-
-    const checagem = validarCadastroVeiculoDaEmpresa({
-      empresa: empresaAtual,
-      veiculos: frotaBase.veiculos,
-      empresaId: empresaEfetivaId,
-    });
-    if (!checagem.permitido) {
-      notificar(checagem.motivo);
-      return;
-    }
+    const checagem = validarCadastroVeiculoDaEmpresa({ empresa: empresaAtual, veiculos: frotaBase.veiculos, empresaId: empresaEfetivaId });
+    if (!checagem.permitido) return notificar(checagem.motivo);
 
     const novo = { id: Date.now(), empresaId: empresaEfetivaId, placa: placaLimpa, modelo: novoModelo.trim(), status: novoStatus, kmAtual: Number(novoKmAtual || 0), revisaoPendente: Boolean(novaRevisaoPendente) };
     setFrotaBase((prev) => ({ ...prev, veiculos: [...prev.veiculos, novo] }));
@@ -998,17 +997,12 @@ function AppConteudo() {
     setVeiculoIdLancamento(novo.id);
     setVeiculosMarcadosIds([novo.id]);
     setSolVeiculoId(novo.id);
-    setNovaPlaca("");
-    setNovoModelo("");
-    setNovoKmAtual("0");
-    setNovaRevisaoPendente(false);
     setModalCadastroVeiculoAberto(false);
     setModuloAtivo("veiculos");
     setAbaAtiva("operacao");
     notificar(`Veículo ${novo.placa} — ${novo.modelo} cadastrado.`);
   };
 
-  // Motoristas
   const abrirCadastroMotorista = () => {
     setMotoristaEditandoId(null);
     setNomeMotorista("");
@@ -1034,10 +1028,7 @@ function AppConteudo() {
       titulo: "Confirmar exclusão de motorista",
       descricao: `Deseja realmente excluir o motorista "${m.nome}"?`,
       aoConfirmar: () => {
-        setFrotaBase((prev) => ({
-          ...prev,
-          motoristas: (prev.motoristas || []).filter((item) => Number(item.id) !== Number(m.id)),
-        }));
+        setFrotaBase((prev) => ({ ...prev, motoristas: (prev.motoristas || []).filter((item) => Number(item.id) !== Number(m.id)) }));
         notificar(`Motorista ${m.nome} excluído do sistema.`);
       },
     });
@@ -1057,22 +1048,17 @@ function AppConteudo() {
       }));
       setModalMotoristaAberto(false);
       setMotoristaEditandoId(null);
-      notificar(`Motorista ${nomeMotorista.trim()} atualizado.`);
-      return;
+      return notificar(`Motorista ${nomeMotorista.trim()} atualizado.`);
     }
     const novo = { id: Date.now(), empresaId: empresaEfetivaId, nome: nomeMotorista.trim(), cnh: cnhMotorista.trim(), modalidadeCnh, validadeCnh, telefone: telefoneMotorista.trim() || "—", ativo: true };
     setFrotaBase((prev) => ({ ...prev, motoristas: [novo, ...(prev.motoristas || [])] }));
     setSolMotoristaId(novo.id);
-    setNomeMotorista("");
-    setCnhMotorista("");
-    setTelefoneMotorista("");
     setModalMotoristaAberto(false);
     setModuloAtivo("motoristas");
     setAbaAtiva("operacao");
     notificar(`Motorista ${novo.nome} (CNH ${novo.modalidadeCnh}) cadastrado.`);
   };
 
-  // Solicitações
   const abrirModalSolicitacao = (veiculoInicialId) => {
     const vId = veiculoInicialId || (veiculoSelecionado ? veiculoSelecionado.id : veiculosEmpresa[0]?.id || 1);
     const v = mapaVeiculos[Number(vId)];
@@ -1100,10 +1086,7 @@ function AppConteudo() {
       titulo: "Confirmar exclusão de solicitação",
       descricao: `Deseja realmente excluir a solicitação ${s.codigo}?`,
       aoConfirmar: () => {
-        setFrotaBase((prev) => ({
-          ...prev,
-          solicitacoesViagem: (prev.solicitacoesViagem || []).filter((item) => Number(item.id) !== Number(s.id)),
-        }));
+        setFrotaBase((prev) => ({ ...prev, solicitacoesViagem: (prev.solicitacoesViagem || []).filter((item) => Number(item.id) !== Number(s.id)) }));
         notificar(`Solicitação ${s.codigo} excluída.`);
       },
     });
@@ -1114,7 +1097,6 @@ function AppConteudo() {
     const vId = Number(solVeiculoId);
     const mId = Number(solMotoristaId);
     const kmSaidaNum = Number(solKmSaida || 0);
-
     if (solicitacaoEditandoId !== null) {
       setFrotaBase((prev) => ({
         ...prev,
@@ -1126,10 +1108,8 @@ function AppConteudo() {
       }));
       setModalSolicitacaoAberto(false);
       setSolicitacaoEditandoId(null);
-      notificar("Solicitação atualizada.");
-      return;
+      return notificar("Solicitação atualizada.");
     }
-
     const nova = {
       id: Date.now(), empresaId: empresaEfetivaId, codigo: `SOL-${String(Date.now()).slice(-4)}`, motoristaId: mId, veiculoId: vId,
       destino: solDestino.trim() || "Rota operacional", dataSaida: solDataSaida, kmSaida: kmSaidaNum,
@@ -1139,9 +1119,7 @@ function AppConteudo() {
     setFrotaBase((prev) => ({
       ...prev,
       solicitacoesViagem: [nova, ...(prev.solicitacoesViagem || [])],
-      veiculos: prev.veiculos.map((v) =>
-        Number(v.id) === vId ? { ...v, status: "Em rota", kmAtual: Math.max(Number(v.kmAtual || 0), kmSaidaNum) } : v
-      ),
+      veiculos: prev.veiculos.map((v) => (Number(v.id) === vId ? { ...v, status: "Em rota", kmAtual: Math.max(Number(v.kmAtual || 0), kmSaidaNum) } : v)),
     }));
     setSolicitacaoDevolucaoId(nova.id);
     setVistoriaMotoristaId(mId);
@@ -1179,13 +1157,11 @@ function AppConteudo() {
     setFrotaBase((prev) => ({
       ...prev,
       solicitacoesViagem: (prev.solicitacoesViagem || []).map((s) =>
-        solAlvo && Number(s.id) === Number(solAlvo.id)
-          ? { ...s, status: "CANCELADA", ocorrencias: ocorrenciasForm.trim() || "Cancelada — veículo não utilizado." }
-          : s
+        solAlvo && Number(s.id) === Number(solAlvo.id) ? { ...s, status: "CANCELADA", ocorrencias: ocorrenciasForm.trim() || "Cancelada — veículo não utilizado." } : s
       ),
       veiculos: prev.veiculos.map((v) => (Number(v.id) === vId ? { ...v, status: "Ativo" } : v)),
     }));
-    notificar("Solicitação cancelada (veículo não utilizado) e devolvido a Ativo.");
+    notificar("Solicitação cancelada e veículo devolvido a Ativo.");
   };
 
   const confirmarDevolucaoEVistoria = (e) => {
@@ -1196,10 +1172,7 @@ function AppConteudo() {
     const saidaNum = kmSaidaForm === "" ? 0 : Number(kmSaidaForm);
     const retornoNum = kmRetornoForm === "" ? null : Number(kmRetornoForm);
     const percorridosNum = kmPercorridosForm === "" ? null : Number(kmPercorridosForm);
-    if (retornoNum !== null && retornoNum < saidaNum) {
-      notificar("O KM de retorno não pode ser menor que o KM de saída.");
-      return;
-    }
+    if (retornoNum !== null && retornoNum < saidaNum) return notificar("O KM de retorno não pode ser menor que o KM de saída.");
     const hoje = new Date().toISOString().slice(0, 10);
     setFrotaBase((prev) => {
       const listaAtual = prev.solicitacoesViagem || [];
@@ -1214,15 +1187,11 @@ function AppConteudo() {
       };
       return {
         ...prev,
-        solicitacoesViagem: existe
-          ? listaAtual.map((s) => (Number(s.id) === Number(solAlvo.id) ? atualizada : s))
-          : [atualizada, ...listaAtual],
-        veiculos: prev.veiculos.map((v) =>
-          Number(v.id) === vId ? { ...v, kmAtual: retornoNum === null ? v.kmAtual : retornoNum, status: "Ativo" } : v
-        ),
+        solicitacoesViagem: existe ? listaAtual.map((s) => (Number(s.id) === Number(solAlvo.id) ? atualizada : s)) : [atualizada, ...listaAtual],
+        veiculos: prev.veiculos.map((v) => (Number(v.id) === vId ? { ...v, kmAtual: retornoNum === null ? v.kmAtual : retornoNum, status: "Ativo" } : v)),
       };
     });
-    notificar("Devolução e vistoria (saída/retorno) registradas.");
+    notificar("Devolução e vistoria registradas.");
   };
 
   const abrirModalBaixaVeiculo = (veiculo) => {
@@ -1251,44 +1220,30 @@ function AppConteudo() {
         setFrotaBase((prev) => ({ ...prev, veiculos: restantes, baixasVeiculos: [registroBaixa, ...(prev.baixasVeiculos || [])] }));
         setVeiculosMarcadosIds((prev) => prev.filter((id) => Number(id) !== idAlvo));
         if (Number(veiculoSelecionadoId) === idAlvo) {
-          const proximo = restantes.find((v) => Number(v.empresaId) === Number(empresaEfetivaId));
+          const proximo = restantes.find((v) => String(v.empresaId) === String(empresaEfetivaId));
           setVeiculoSelecionadoId(proximo ? proximo.id : null);
           setVeiculoIdLancamento(proximo ? proximo.id : null);
         }
         setVeiculoParaBaixa(null);
-        notificar(`Veículo ${registroBaixa.placa} excluído (${labelMotivoBaixa(registroBaixa.motivo)}).`);
+        notificar(`Veículo ${registroBaixa.placa} excluído.`);
       },
     });
   };
 
   const handleAbrirRelatorioDoDashboard = (codigo) => {
-    if (!podeRelatorios) {
-      notificar("Acesso a relatórios bloqueado para o perfil Executor.");
-      return;
-    }
+    if (!podeRelatorios) return notificar("Acesso a relatórios bloqueado para o perfil Executor.");
     setRelatorioAtivo(codigo || "R01");
     setAbaAtiva("relatorios");
   };
 
   const handleAcaoOperacao = (acao, event) => {
     event?.currentTarget?.blur?.();
-    if (acao.exigeRelatorios && !podeRelatorios) {
-      notificar("Acesso a relatórios bloqueado para o perfil Executor.");
-      return;
-    }
+    if (acao.exigeRelatorios && !podeRelatorios) return notificar("Acesso a relatórios bloqueado para o perfil Executor.");
     if (acao.id === "veiculos") return abrirCadastroVeiculo();
     if (acao.id === "motoristas") return abrirCadastroMotorista();
-    if (acao.id === "consultar-motoristas") {
-      setModuloAtivo("motoristas");
-      setAbaAtiva("operacao");
-      return;
-    }
+    if (acao.id === "consultar-motoristas") return (setModuloAtivo("motoristas"), setAbaAtiva("operacao"));
     if (acao.id === "vincular-motorista") return abrirModalSolicitacao(veiculoSelecionado?.id);
-    if (acao.id === "consultar-veiculo") {
-      setModuloAtivo("consultar-veiculo");
-      setAbaAtiva("operacao");
-      return;
-    }
+    if (acao.id === "consultar-veiculo") return (setModuloAtivo("consultar-veiculo"), setAbaAtiva("operacao"));
     setModuloAtivo(acao.id);
     setRelatorioAtivo(acao.relatorio || "R01");
     setAbaAtiva(acao.id === "relatorios" ? "relatorios" : "operacao");
@@ -1296,10 +1251,7 @@ function AppConteudo() {
 
   const handleMenuLateral = (item, event) => {
     event?.currentTarget?.blur?.();
-    if (item.exigeRelatorios && !podeRelatorios) {
-      notificar("Acesso a BI e relatórios bloqueado para o perfil Executor.");
-      return;
-    }
+    if (item.exigeRelatorios && !podeRelatorios) return notificar("Acesso a BI e relatórios bloqueado para o perfil Executor.");
     setModuloAtivo(item.id);
     setRelatorioAtivo(item.relatorio || "R01");
     setAbaAtiva("operacao");
@@ -1320,14 +1272,8 @@ function AppConteudo() {
   const renderSeletorVeiculoLancamento = () => (
     <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>
       Veículo do lançamento
-      <select
-        value={veiculoIdLancamento ?? veiculoSelecionado?.id ?? ""}
-        onChange={(e) => setVeiculoIdLancamento(Number(e.target.value))}
-        style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }}
-      >
-        {veiculosEmpresa.map((v) => (
-          <option key={v.id} value={v.id}>{v.placa} — {v.modelo}</option>
-        ))}
+      <select value={veiculoIdLancamento ?? veiculoSelecionado?.id ?? ""} onChange={(e) => setVeiculoIdLancamento(Number(e.target.value))} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }}>
+        {veiculosEmpresa.map((v) => <option key={v.id} value={v.id}>{v.placa} — {v.modelo}</option>)}
       </select>
     </label>
   );
@@ -1338,25 +1284,13 @@ function AppConteudo() {
     const alvoId = Number(veiculoIdLancamento || veiculoSelecionado?.id || veiculosEmpresa[0]?.id);
     if (!alvoId) return;
     if (abastEditandoId !== null) {
-      setFrotaBase((prev) => ({
-        ...prev,
-        abastecimentos: prev.abastecimentos.map((a) =>
-          Number(a.id) === Number(abastEditandoId)
-            ? { ...a, veiculoId: alvoId, data: dataAbast, tipo: tipoAbast, quantidade: Number(qtdAbast || 0), valorTotal: Number(valorAbast || 0) }
-            : a
-        ),
-      }));
+      setFrotaBase((prev) => ({ ...prev, abastecimentos: prev.abastecimentos.map((a) => Number(a.id) === Number(abastEditandoId) ? { ...a, veiculoId: alvoId, data: dataAbast, tipo: tipoAbast, quantidade: Number(qtdAbast || 0), valorTotal: Number(valorAbast || 0) } : a) }));
       setAbastEditandoId(null);
       setVeiculoSelecionadoId(alvoId);
-      notificar(`Abastecimento atualizado (${nomeDoVeiculo(alvoId)}).`);
-      return;
+      return notificar("Abastecimento atualizado.");
     }
-    const novo = {
-      id: Date.now(), empresaId: empresaEfetivaId, veiculoId: alvoId, data: dataAbast,
-      tipo: tipoAbast, quantidade: Number(qtdAbast || 0), valorTotal: Number(valorAbast || 0),
-    };
-    setFrotaBase((prev) => ({ ...prev, abastecimentos: [novo, ...prev.abastecimentos] }));
-    notificar(`Abastecimento registrado para ${nomeDoVeiculo(alvoId)}.`);
+    setFrotaBase((prev) => ({ ...prev, abastecimentos: [{ id: Date.now(), empresaId: empresaEfetivaId, veiculoId: alvoId, data: dataAbast, tipo: tipoAbast, quantidade: Number(qtdAbast || 0), valorTotal: Number(valorAbast || 0) }, ...prev.abastecimentos] }));
+    notificar("Abastecimento registrado.");
   };
 
   const editarAbastecimento = (a) => {
@@ -1368,55 +1302,32 @@ function AppConteudo() {
     setValorAbast(String(a.valorTotal ?? 0));
   };
 
-  const excluirAbastecimento = (a) => {
-    solicitarConfirmacaoExclusao({
-      titulo: "Confirmar exclusão de abastecimento",
-      descricao: `Deseja excluir o abastecimento de ${nomeDoVeiculo(a.veiculoId)} em ${a.data}?`,
-      aoConfirmar: () => {
-        setFrotaBase((prev) => ({
-          ...prev,
-          abastecimentos: prev.abastecimentos.filter((item) => Number(item.id) !== Number(a.id)),
-        }));
-        if (Number(abastEditandoId) === Number(a.id)) setAbastEditandoId(null);
-        notificar("Abastecimento excluído.");
-      },
-    });
-  };
+  const excluirAbastecimento = (a) => solicitarConfirmacaoExclusao({
+    titulo: "Confirmar exclusão de abastecimento",
+    descricao: `Deseja excluir o abastecimento de ${nomeDoVeiculo(a.veiculoId)} em ${a.data}?`,
+    aoConfirmar: () => {
+      setFrotaBase((prev) => ({ ...prev, abastecimentos: prev.abastecimentos.filter((item) => Number(item.id) !== Number(a.id)) }));
+      if (Number(abastEditandoId) === Number(a.id)) setAbastEditandoId(null);
+      notificar("Abastecimento excluído.");
+    },
+  });
 
   const lancarTrocaOleo = (e) => {
     e.preventDefault();
     const alvoId = Number(veiculoIdLancamento || veiculoSelecionado?.id || veiculosEmpresa[0]?.id);
     if (!alvoId) return;
     const kmBase = kmOleo === "" ? Number(mapaVeiculos[alvoId]?.kmAtual || 0) : Number(kmOleo);
+    const payload = { veiculoId: alvoId, dataTroca: dataOleo, kmTroca: kmBase, intervaloDias: Math.max(1, Number(intervaloDiasOleo || 180)), intervaloKm: Math.max(100, Number(intervaloKmOleo || 15000)), oleo: tipoOleo.trim() || "15W40", valorTotal: Number(valorOleo || 0) };
     if (oleoEditandoId !== null) {
-      setFrotaBase((prev) => ({
-        ...prev,
-        trocasOleo: (prev.trocasOleo || []).map((t) =>
-          Number(t.id) === Number(oleoEditandoId)
-            ? {
-                ...t, veiculoId: alvoId, dataTroca: dataOleo, kmTroca: kmBase,
-                intervaloDias: Math.max(1, Number(intervaloDiasOleo || 180)),
-                intervaloKm: Math.max(100, Number(intervaloKmOleo || 15000)),
-                oleo: tipoOleo.trim() || "15W40", valorTotal: Number(valorOleo || 0),
-              }
-            : t
-        ),
-      }));
+      setFrotaBase((prev) => ({ ...prev, trocasOleo: (prev.trocasOleo || []).map((t) => Number(t.id) === Number(oleoEditandoId) ? { ...t, ...payload } : t) }));
       setOleoEditandoId(null);
       setKmOleo("");
       setVeiculoSelecionadoId(alvoId);
-      notificar(`Troca de óleo atualizada (${nomeDoVeiculo(alvoId)}).`);
-      return;
+      return notificar("Troca de óleo atualizada.");
     }
-    const nova = {
-      id: Date.now(), empresaId: empresaEfetivaId, veiculoId: alvoId, dataTroca: dataOleo, kmTroca: kmBase,
-      intervaloDias: Math.max(1, Number(intervaloDiasOleo || 180)),
-      intervaloKm: Math.max(100, Number(intervaloKmOleo || 15000)),
-      oleo: tipoOleo.trim() || "15W40", valorTotal: Number(valorOleo || 0),
-    };
-    setFrotaBase((prev) => ({ ...prev, trocasOleo: [nova, ...(prev.trocasOleo || [])] }));
+    setFrotaBase((prev) => ({ ...prev, trocasOleo: [{ id: Date.now(), empresaId: empresaEfetivaId, ...payload }, ...(prev.trocasOleo || [])] }));
     setKmOleo("");
-    notificar(`Troca de óleo registrada para ${nomeDoVeiculo(alvoId)}.`);
+    notificar("Troca de óleo registrada.");
   };
 
   const editarTrocaOleo = (t) => {
@@ -1430,124 +1341,53 @@ function AppConteudo() {
     setValorOleo(String(t.valorTotal ?? 0));
   };
 
-  const excluirTrocaOleo = (t) => {
-    solicitarConfirmacaoExclusao({
-      titulo: "Confirmar exclusão de troca de óleo",
-      descricao: `Deseja excluir a troca de óleo de ${nomeDoVeiculo(t.veiculoId)}?`,
-      aoConfirmar: () => {
-        setFrotaBase((prev) => ({
-          ...prev,
-          trocasOleo: (prev.trocasOleo || []).filter((item) => Number(item.id) !== Number(t.id)),
-        }));
-        if (Number(oleoEditandoId) === Number(t.id)) setOleoEditandoId(null);
-        notificar("Troca de óleo excluída.");
-      },
-    });
-  };
+  const excluirTrocaOleo = (t) => solicitarConfirmacaoExclusao({
+    titulo: "Confirmar exclusão de troca de óleo",
+    descricao: `Deseja excluir a troca de óleo de ${nomeDoVeiculo(t.veiculoId)}?`,
+    aoConfirmar: () => {
+      setFrotaBase((prev) => ({ ...prev, trocasOleo: (prev.trocasOleo || []).filter((item) => Number(item.id) !== Number(t.id)) }));
+      if (Number(oleoEditandoId) === Number(t.id)) setOleoEditandoId(null);
+      notificar("Troca de óleo excluída.");
+    },
+  });
 
   const lancarBateriaVeiculo = (e) => {
     e.preventDefault();
     const alvoEdicaoId = Number(veiculoIdLancamento || veiculoSelecionado?.id || veiculosEmpresa[0]?.id);
     if (bateriaEditandoId !== null) {
-      setFrotaBase((prev) => ({
-        ...prev,
-        baterias: (prev.baterias || []).map((b) =>
-          Number(b.id) === Number(bateriaEditandoId)
-            ? { ...b, veiculoId: alvoEdicaoId, data: dataLancamento, marca: marcaBateria, amperagem: amperagemBateria, valorTotal: Number(valorBateria || 0) }
-            : b
-        ),
-      }));
+      setFrotaBase((prev) => ({ ...prev, baterias: (prev.baterias || []).map((b) => Number(b.id) === Number(bateriaEditandoId) ? { ...b, veiculoId: alvoEdicaoId, data: dataLancamento, marca: marcaBateria, amperagem: amperagemBateria, valorTotal: Number(valorBateria || 0) } : b) }));
       setBateriaEditandoId(null);
       setVeiculoSelecionadoId(alvoEdicaoId);
-      notificar(`Bateria atualizada (${nomeDoVeiculo(alvoEdicaoId)}).`);
-      return;
+      return notificar("Bateria atualizada.");
     }
     const destinos = idsAlvoLancamento.length > 0 ? idsAlvoLancamento : alvoEdicaoId ? [alvoEdicaoId] : [];
-    if (destinos.length === 0) return;
     const baseTime = Date.now();
-    const novos = destinos.map((vId, idx) => ({
-      id: baseTime + idx, empresaId: empresaEfetivaId, veiculoId: vId, data: dataLancamento,
-      marca: marcaBateria, amperagem: amperagemBateria, valorTotal: Number(valorBateria || 0),
-    }));
+    const novos = destinos.map((vId, idx) => ({ id: baseTime + idx, empresaId: empresaEfetivaId, veiculoId: vId, data: dataLancamento, marca: marcaBateria, amperagem: amperagemBateria, valorTotal: Number(valorBateria || 0) }));
     setFrotaBase((prev) => ({ ...prev, baterias: [...novos, ...(prev.baterias || [])] }));
     notificar(`Troca de bateria lançada para ${novos.length} veículo(s).`);
   };
 
-  const editarBateria = (b) => {
-    setAbaManutencao("lancamentos");
-    setAbaLancamentoManutencao("bateria");
-    setBateriaEditandoId(b.id);
-    prepararVeiculoEdicao(b);
-    setDataLancamento(b.data || "2026-12-26");
-    setMarcaBateria(b.marca || "Moura");
-    setAmperagemBateria(b.amperagem || "150Ah");
-    setValorBateria(String(b.valorTotal ?? 0));
-  };
-
-  const excluirBateria = (b) => {
-    solicitarConfirmacaoExclusao({
-      titulo: "Confirmar exclusão de bateria",
-      descricao: `Deseja excluir o registro de bateria de ${nomeDoVeiculo(b.veiculoId)}?`,
-      aoConfirmar: () => {
-        setFrotaBase((prev) => ({ ...prev, baterias: (prev.baterias || []).filter((item) => Number(item.id) !== Number(b.id)) }));
-        if (Number(bateriaEditandoId) === Number(b.id)) setBateriaEditandoId(null);
-        notificar("Registro de bateria excluído.");
-      },
-    });
-  };
+  const editarBateria = (b) => { setAbaManutencao("lancamentos"); setAbaLancamentoManutencao("bateria"); setBateriaEditandoId(b.id); prepararVeiculoEdicao(b); setDataLancamento(b.data || "2026-12-26"); setMarcaBateria(b.marca || "Moura"); setAmperagemBateria(b.amperagem || "150Ah"); setValorBateria(String(b.valorTotal ?? 0)); };
+  const excluirBateria = (b) => solicitarConfirmacaoExclusao({ titulo: "Confirmar exclusão de bateria", descricao: `Deseja excluir o registro de bateria de ${nomeDoVeiculo(b.veiculoId)}?`, aoConfirmar: () => setFrotaBase((prev) => ({ ...prev, baterias: (prev.baterias || []).filter((item) => Number(item.id) !== Number(b.id)) })) });
 
   const lancarPneuVeiculo = (e) => {
     e.preventDefault();
     const alvoEdicaoId = Number(veiculoIdLancamento || veiculoSelecionado?.id || veiculosEmpresa[0]?.id);
     if (pneuEditandoId !== null) {
-      setFrotaBase((prev) => ({
-        ...prev,
-        pneus: (prev.pneus || []).map((p) =>
-          Number(p.id) === Number(pneuEditandoId)
-            ? { ...p, veiculoId: alvoEdicaoId, data: dataLancamento, marca: marcaPneu, medida: medidaPneu, posicao: posicaoPneu, valorTotal: Number(valorPneu || 0) }
-            : p
-        ),
-      }));
+      setFrotaBase((prev) => ({ ...prev, pneus: (prev.pneus || []).map((p) => Number(p.id) === Number(pneuEditandoId) ? { ...p, veiculoId: alvoEdicaoId, data: dataLancamento, marca: marcaPneu, medida: medidaPneu, posicao: posicaoPneu, valorTotal: Number(valorPneu || 0) } : p) }));
       setPneuEditandoId(null);
       setVeiculoSelecionadoId(alvoEdicaoId);
-      notificar(`Registro de pneu atualizado (${nomeDoVeiculo(alvoEdicaoId)}).`);
-      return;
+      return notificar("Registro de pneu atualizado.");
     }
     const destinos = idsAlvoLancamento.length > 0 ? idsAlvoLancamento : alvoEdicaoId ? [alvoEdicaoId] : [];
-    if (destinos.length === 0) return;
     const baseTime = Date.now();
-    const novos = destinos.map((vId, idx) => ({
-      id: baseTime + idx, empresaId: empresaEfetivaId, veiculoId: vId, data: dataLancamento,
-      marca: marcaPneu, medida: medidaPneu, posicao: posicaoPneu,
-      kmTroca: Number(mapaVeiculos[vId]?.kmAtual || 0), valorTotal: Number(valorPneu || 0),
-    }));
+    const novos = destinos.map((vId, idx) => ({ id: baseTime + idx, empresaId: empresaEfetivaId, veiculoId: vId, data: dataLancamento, marca: marcaPneu, medida: medidaPneu, posicao: posicaoPneu, kmTroca: Number(mapaVeiculos[vId]?.kmAtual || 0), valorTotal: Number(valorPneu || 0) }));
     setFrotaBase((prev) => ({ ...prev, pneus: [...novos, ...(prev.pneus || [])] }));
     notificar(`Pneu lançado para ${novos.length} veículo(s).`);
   };
 
-  const editarPneu = (p) => {
-    setAbaManutencao("lancamentos");
-    setAbaLancamentoManutencao("pneus");
-    setPneuEditandoId(p.id);
-    prepararVeiculoEdicao(p);
-    setDataLancamento(p.data || "2026-12-26");
-    setMarcaPneu(p.marca || "Michelin");
-    setMedidaPneu(p.medida || "295/80 R22.5");
-    setPosicaoPneu(p.posicao || "Dianteiro Esquerdo");
-    setValorPneu(String(p.valorTotal ?? 0));
-  };
-
-  const excluirPneu = (p) => {
-    solicitarConfirmacaoExclusao({
-      titulo: "Confirmar exclusão de pneu",
-      descricao: `Deseja excluir o registro de pneu de ${nomeDoVeiculo(p.veiculoId)}?`,
-      aoConfirmar: () => {
-        setFrotaBase((prev) => ({ ...prev, pneus: (prev.pneus || []).filter((item) => Number(item.id) !== Number(p.id)) }));
-        if (Number(pneuEditandoId) === Number(p.id)) setPneuEditandoId(null);
-        notificar("Registro de pneu excluído.");
-      },
-    });
-  };
+  const editarPneu = (p) => { setAbaManutencao("lancamentos"); setAbaLancamentoManutencao("pneus"); setPneuEditandoId(p.id); prepararVeiculoEdicao(p); setDataLancamento(p.data || "2026-12-26"); setMarcaPneu(p.marca || "Michelin"); setMedidaPneu(p.medida || "295/80 R22.5"); setPosicaoPneu(p.posicao || "Dianteiro Esquerdo"); setValorPneu(String(p.valorTotal ?? 0)); };
+  const excluirPneu = (p) => solicitarConfirmacaoExclusao({ titulo: "Confirmar exclusão de pneu", descricao: `Deseja excluir o registro de pneu de ${nomeDoVeiculo(p.veiculoId)}?`, aoConfirmar: () => setFrotaBase((prev) => ({ ...prev, pneus: (prev.pneus || []).filter((item) => Number(item.id) !== Number(p.id)) })) });
 
   const lancarRevisaoMaoObra = (e) => {
     e.preventDefault();
@@ -1555,111 +1395,39 @@ function AppConteudo() {
     const pecas = Number(valorPecasRevisao || 0);
     const alvoEdicaoId = Number(veiculoIdLancamento || veiculoSelecionado?.id || veiculosEmpresa[0]?.id);
     if (revisaoEditandoId !== null) {
-      setFrotaBase((prev) => ({
-        ...prev,
-        manutencoes: prev.manutencoes.map((m) =>
-          Number(m.id) === Number(revisaoEditandoId)
-            ? {
-                ...m, veiculoId: alvoEdicaoId, data: dataLancamento,
-                descricao: `${descricaoRevisao} (Mão de obra: ${formatarMoeda(maoObra, moeda, taxaEur)})`,
-                valorMaoObra: maoObra, valorTotal: maoObra + pecas,
-              }
-            : m
-        ),
-      }));
+      setFrotaBase((prev) => ({ ...prev, manutencoes: prev.manutencoes.map((m) => Number(m.id) === Number(revisaoEditandoId) ? { ...m, veiculoId: alvoEdicaoId, data: dataLancamento, descricao: `${descricaoRevisao} (Mão de obra: ${formatarMoeda(maoObra, moeda, taxaEur)})`, valorMaoObra: maoObra, valorTotal: maoObra + pecas } : m) }));
       setRevisaoEditandoId(null);
       setVeiculoSelecionadoId(alvoEdicaoId);
-      notificar(`Revisão atualizada (${nomeDoVeiculo(alvoEdicaoId)}).`);
-      return;
+      return notificar("Revisão atualizada.");
     }
     const destinos = idsAlvoLancamento.length > 0 ? idsAlvoLancamento : alvoEdicaoId ? [alvoEdicaoId] : [];
-    if (destinos.length === 0) return;
     const baseTime = Date.now();
-    const novos = destinos.map((vId, idx) => ({
-      id: baseTime + idx, empresaId: empresaEfetivaId, veiculoId: vId, data: dataLancamento, categoria: "REVISAO_MAO_DE_OBRA",
-      descricao: `${descricaoRevisao} (Mão de obra: ${formatarMoeda(maoObra, moeda, taxaEur)})`,
-      valorMaoObra: maoObra, valorTotal: maoObra + pecas,
-    }));
+    const novos = destinos.map((vId, idx) => ({ id: baseTime + idx, empresaId: empresaEfetivaId, veiculoId: vId, data: dataLancamento, categoria: "REVISAO_MAO_DE_OBRA", descricao: `${descricaoRevisao} (Mão de obra: ${formatarMoeda(maoObra, moeda, taxaEur)})`, valorMaoObra: maoObra, valorTotal: maoObra + pecas }));
     setFrotaBase((prev) => ({ ...prev, manutencoes: [...novos, ...prev.manutencoes] }));
-    notificar(`Revisão com mão de obra lançada para ${novos.length} veículo(s).`);
+    notificar(`Revisão lançada para ${novos.length} veículo(s).`);
   };
 
-  const editarRevisao = (m) => {
-    setAbaManutencao("lancamentos");
-    setAbaLancamentoManutencao("revisao");
-    setRevisaoEditandoId(m.id);
-    prepararVeiculoEdicao(m);
-    setDataLancamento(m.data || "2026-12-26");
-    setDescricaoRevisao(String(m.descricao || "").replace(/\s*\(Mão de obra:.*\)$/i, ""));
-    const mao = Number(m.valorMaoObra || 0);
-    const total = Number(m.valorTotal || 0);
-    setValorMaoObra(String(mao));
-    setValorPecasRevisao(String(Math.max(0, total - mao)));
-  };
-
-  const excluirRevisao = (m) => {
-    solicitarConfirmacaoExclusao({
-      titulo: "Confirmar exclusão de manutenção",
-      descricao: `Deseja excluir a manutenção de ${nomeDoVeiculo(m.veiculoId)}?`,
-      aoConfirmar: () => {
-        setFrotaBase((prev) => ({ ...prev, manutencoes: prev.manutencoes.filter((item) => Number(item.id) !== Number(m.id)) }));
-        if (Number(revisaoEditandoId) === Number(m.id)) setRevisaoEditandoId(null);
-        notificar("Manutenção excluída.");
-      },
-    });
-  };
+  const editarRevisao = (m) => { setAbaManutencao("lancamentos"); setAbaLancamentoManutencao("revisao"); setRevisaoEditandoId(m.id); prepararVeiculoEdicao(m); setDataLancamento(m.data || "2026-12-26"); setDescricaoRevisao(String(m.descricao || "").replace(/\s*\(Mão de obra:.*\)$/i, "")); const mao = Number(m.valorMaoObra || 0); const total = Number(m.valorTotal || 0); setValorMaoObra(String(mao)); setValorPecasRevisao(String(Math.max(0, total - mao))); };
+  const excluirRevisao = (m) => solicitarConfirmacaoExclusao({ titulo: "Confirmar exclusão de manutenção", descricao: `Deseja excluir a manutenção de ${nomeDoVeiculo(m.veiculoId)}?`, aoConfirmar: () => setFrotaBase((prev) => ({ ...prev, manutencoes: prev.manutencoes.filter((item) => Number(item.id) !== Number(m.id)) })) });
 
   const lancarEncargoVeiculo = (e) => {
     e.preventDefault();
     const alvoEdicaoId = Number(veiculoIdLancamento || veiculoSelecionado?.id || veiculosEmpresa[0]?.id);
     if (encargoEditandoId !== null) {
-      setFrotaBase((prev) => ({
-        ...prev,
-        encargosVeiculo: (prev.encargosVeiculo || []).map((enc) =>
-          Number(enc.id) === Number(encargoEditandoId)
-            ? { ...enc, veiculoId: alvoEdicaoId, data: dataLancamento, tipo: tipoEncargo, provedor: seguradoraOuOrgao, vencimento: vencimentoEncargo, valorTotal: Number(valorEncargo || 0) }
-            : enc
-        ),
-      }));
+      setFrotaBase((prev) => ({ ...prev, encargosVeiculo: (prev.encargosVeiculo || []).map((enc) => Number(enc.id) === Number(encargoEditandoId) ? { ...enc, veiculoId: alvoEdicaoId, data: dataLancamento, tipo: tipoEncargo, provedor: seguradoraOuOrgao, vencimento: vencimentoEncargo, valorTotal: Number(valorEncargo || 0) } : enc) }));
       setEncargoEditandoId(null);
       setVeiculoSelecionadoId(alvoEdicaoId);
-      notificar(`${tipoEncargo} atualizado (${nomeDoVeiculo(alvoEdicaoId)}).`);
-      return;
+      return notificar("Encargo atualizado.");
     }
     const destinos = idsAlvoLancamento.length > 0 ? idsAlvoLancamento : alvoEdicaoId ? [alvoEdicaoId] : [];
-    if (destinos.length === 0) return;
     const baseTime = Date.now();
-    const novos = destinos.map((vId, idx) => ({
-      id: baseTime + idx, empresaId: empresaEfetivaId, veiculoId: vId, data: dataLancamento,
-      tipo: tipoEncargo, provedor: seguradoraOuOrgao, vencimento: vencimentoEncargo, valorTotal: Number(valorEncargo || 0),
-    }));
+    const novos = destinos.map((vId, idx) => ({ id: baseTime + idx, empresaId: empresaEfetivaId, veiculoId: vId, data: dataLancamento, tipo: tipoEncargo, provedor: seguradoraOuOrgao, vencimento: vencimentoEncargo, valorTotal: Number(valorEncargo || 0) }));
     setFrotaBase((prev) => ({ ...prev, encargosVeiculo: [...novos, ...(prev.encargosVeiculo || [])] }));
     notificar(`${tipoEncargo} lançado para ${novos.length} veículo(s).`);
   };
 
-  const editarEncargo = (enc) => {
-    setAbaManutencao("lancamentos");
-    const tipoLower = String(enc.tipo || "LICENCIAMENTO").toLowerCase();
-    setAbaLancamentoManutencao(["seguro", "ipva", "licenciamento", "pedagio"].includes(tipoLower) ? tipoLower : "licenciamento");
-    setEncargoEditandoId(enc.id);
-    prepararVeiculoEdicao(enc);
-    setTipoEncargo(enc.tipo || "LICENCIAMENTO");
-    setSeguradoraOuOrgao(enc.provedor || "");
-    setVencimentoEncargo(enc.vencimento || "2027-06-30");
-    setValorEncargo(String(enc.valorTotal ?? 0));
-  };
-
-  const excluirEncargo = (enc) => {
-    solicitarConfirmacaoExclusao({
-      titulo: "Confirmar exclusão de encargo",
-      descricao: `Deseja excluir ${enc.tipo} de ${nomeDoVeiculo(enc.veiculoId)}?`,
-      aoConfirmar: () => {
-        setFrotaBase((prev) => ({ ...prev, encargosVeiculo: (prev.encargosVeiculo || []).filter((item) => Number(item.id) !== Number(enc.id)) }));
-        if (Number(encargoEditandoId) === Number(enc.id)) setEncargoEditandoId(null);
-        notificar("Encargo excluído.");
-      },
-    });
-  };
+  const editarEncargo = (enc) => { setAbaManutencao("lancamentos"); const tipoLower = String(enc.tipo || "LICENCIAMENTO").toLowerCase(); setAbaLancamentoManutencao(["seguro", "ipva", "licenciamento", "pedagio"].includes(tipoLower) ? tipoLower : "licenciamento"); setEncargoEditandoId(enc.id); prepararVeiculoEdicao(enc); setTipoEncargo(enc.tipo || "LICENCIAMENTO"); setSeguradoraOuOrgao(enc.provedor || ""); setVencimentoEncargo(enc.vencimento || "2027-06-30"); setValorEncargo(String(enc.valorTotal ?? 0)); };
+  const excluirEncargo = (enc) => solicitarConfirmacaoExclusao({ titulo: "Confirmar exclusão de encargo", descricao: `Deseja excluir ${enc.tipo} de ${nomeDoVeiculo(enc.veiculoId)}?`, aoConfirmar: () => setFrotaBase((prev) => ({ ...prev, encargosVeiculo: (prev.encargosVeiculo || []).filter((item) => Number(item.id) !== Number(enc.id)) })) });
 
   const lancarDepreciacaoVeiculo = (e) => {
     e.preventDefault();
@@ -1671,133 +1439,47 @@ function AppConteudo() {
     const acumulada = Math.min(Math.max(0, valorBem - residual), anual * anos);
     const contabil = Math.max(residual, valorBem - acumulada);
     const alvoEdicaoId = Number(veiculoIdLancamento || veiculoSelecionado?.id || veiculosEmpresa[0]?.id);
-
     if (depEditandoId !== null) {
-      setFrotaBase((prev) => ({
-        ...prev,
-        depreciacoes: (prev.depreciacoes || []).map((d) =>
-          Number(d.id) === Number(depEditandoId)
-            ? { ...d, veiculoId: alvoEdicaoId, data: dataLancamento, valorBem, residual, vida, anos, anual, acumulada, contabil }
-            : d
-        ),
-      }));
+      setFrotaBase((prev) => ({ ...prev, depreciacoes: (prev.depreciacoes || []).map((d) => Number(d.id) === Number(depEditandoId) ? { ...d, veiculoId: alvoEdicaoId, data: dataLancamento, valorBem, residual, vida, anos, anual, acumulada, contabil } : d) }));
       setDepEditandoId(null);
       setVeiculoSelecionadoId(alvoEdicaoId);
-      notificar(`Depreciação atualizada (${nomeDoVeiculo(alvoEdicaoId)}).`);
-      return;
+      return notificar("Depreciação atualizada.");
     }
     const destinos = idsAlvoLancamento.length > 0 ? idsAlvoLancamento : alvoEdicaoId ? [alvoEdicaoId] : [];
-    if (destinos.length === 0) return;
     const baseTime = Date.now();
-    const novos = destinos.map((vId, idx) => ({
-      id: baseTime + idx, empresaId: empresaEfetivaId, veiculoId: vId, data: dataLancamento,
-      valorBem, residual, vida, anos, anual, acumulada, contabil,
-    }));
+    const novos = destinos.map((vId, idx) => ({ id: baseTime + idx, empresaId: empresaEfetivaId, veiculoId: vId, data: dataLancamento, valorBem, residual, vida, anos, anual, acumulada, contabil }));
     setFrotaBase((prev) => ({ ...prev, depreciacoes: [...novos, ...(prev.depreciacoes || [])] }));
     notificar(`Depreciação registrada para ${novos.length} veículo(s).`);
   };
 
-  const editarDepreciacao = (d) => {
-    setDepEditandoId(d.id);
-    prepararVeiculoEdicao(d);
-    setValorBemDep(String(d.valorBem ?? 0));
-    setValorResidualDep(String(d.residual ?? 0));
-    setVidaUtilAnosDep(String(d.vida ?? 5));
-    setAnosDecorridosDep(String(d.anos ?? 1));
-  };
-
-  const excluirDepreciacao = (d) => {
-    solicitarConfirmacaoExclusao({
-      titulo: "Confirmar exclusão de depreciação",
-      descricao: `Deseja excluir a depreciação de ${nomeDoVeiculo(d.veiculoId)}?`,
-      aoConfirmar: () => {
-        setFrotaBase((prev) => ({ ...prev, depreciacoes: (prev.depreciacoes || []).filter((item) => Number(item.id) !== Number(d.id)) }));
-        if (Number(depEditandoId) === Number(d.id)) setDepEditandoId(null);
-        notificar("Depreciação excluída.");
-      },
-    });
-  };
+  const editarDepreciacao = (d) => { setDepEditandoId(d.id); prepararVeiculoEdicao(d); setValorBemDep(String(d.valorBem ?? 0)); setValorResidualDep(String(d.residual ?? 0)); setVidaUtilAnosDep(String(d.vida ?? 5)); setAnosDecorridosDep(String(d.anos ?? 1)); };
+  const excluirDepreciacao = (d) => solicitarConfirmacaoExclusao({ titulo: "Confirmar exclusão de depreciação", descricao: `Deseja excluir a depreciação de ${nomeDoVeiculo(d.veiculoId)}?`, aoConfirmar: () => setFrotaBase((prev) => ({ ...prev, depreciacoes: (prev.depreciacoes || []).filter((item) => Number(item.id) !== Number(d.id)) })) });
 
   const lancarMultaVeiculo = (e) => {
     e.preventDefault();
     const alvoId = Number(veiculoIdLancamento || veiculoSelecionado?.id || veiculosEmpresa[0]?.id);
     if (!alvoId) return;
     if (multaEditandoId !== null) {
-      setFrotaBase((prev) => ({
-        ...prev,
-        multas: (prev.multas || []).map((m) =>
-          Number(m.id) === Number(multaEditandoId)
-            ? {
-                ...m, veiculoId: alvoId, data: dataMulta, auto: autoMulta.trim() || "—",
-                descricao: descricaoMulta.trim() || "Infração de trânsito",
-                pontos: Number(pontosMulta || 0), valorTotal: Number(valorMulta || 0),
-              }
-            : m
-        ),
-      }));
+      setFrotaBase((prev) => ({ ...prev, multas: (prev.multas || []).map((m) => Number(m.id) === Number(multaEditandoId) ? { ...m, veiculoId: alvoId, data: dataMulta, auto: autoMulta.trim() || "—", descricao: descricaoMulta.trim() || "Infração de trânsito", pontos: Number(pontosMulta || 0), valorTotal: Number(valorMulta || 0) } : m) }));
       setMultaEditandoId(null);
       setVeiculoSelecionadoId(alvoId);
-      notificar(`Multa atualizada (${nomeDoVeiculo(alvoId)}).`);
-      return;
+      return notificar("Multa atualizada.");
     }
-    const nova = {
-      id: Date.now(), empresaId: empresaEfetivaId, veiculoId: alvoId, data: dataMulta,
-      auto: autoMulta.trim() || `AIT-${String(Date.now()).slice(-5)}`,
-      descricao: descricaoMulta.trim() || "Infração de trânsito",
-      pontos: Number(pontosMulta || 0), valorTotal: Number(valorMulta || 0),
-    };
-    setFrotaBase((prev) => ({ ...prev, multas: [nova, ...(prev.multas || [])] }));
+    setFrotaBase((prev) => ({ ...prev, multas: [{ id: Date.now(), empresaId: empresaEfetivaId, veiculoId: alvoId, data: dataMulta, auto: autoMulta.trim() || `AIT-${String(Date.now()).slice(-5)}`, descricao: descricaoMulta.trim() || "Infração de trânsito", pontos: Number(pontosMulta || 0), valorTotal: Number(valorMulta || 0) }, ...(prev.multas || [])] }));
     setAutoMulta("");
-    notificar(`Multa lançada para ${nomeDoVeiculo(alvoId)}.`);
+    notificar("Multa lançada.");
   };
 
-  const editarMulta = (m) => {
-    setMultaEditandoId(m.id);
-    prepararVeiculoEdicao(m);
-    setDataMulta(m.data || "2026-12-26");
-    setAutoMulta(m.auto || "");
-    setDescricaoMulta(m.descricao || "");
-    setPontosMulta(String(m.pontos ?? 0));
-    setValorMulta(String(m.valorTotal ?? 0));
-  };
-
-  const excluirMulta = (m) => {
-    solicitarConfirmacaoExclusao({
-      titulo: "Confirmar exclusão de multa",
-      descricao: `Deseja excluir a multa ${m.auto} de ${nomeDoVeiculo(m.veiculoId)}?`,
-      aoConfirmar: () => {
-        setFrotaBase((prev) => ({ ...prev, multas: (prev.multas || []).filter((item) => Number(item.id) !== Number(m.id)) }));
-        if (Number(multaEditandoId) === Number(m.id)) setMultaEditandoId(null);
-        notificar("Multa excluída.");
-      },
-    });
-  };
+  const editarMulta = (m) => { setMultaEditandoId(m.id); prepararVeiculoEdicao(m); setDataMulta(m.data || "2026-12-26"); setAutoMulta(m.auto || ""); setDescricaoMulta(m.descricao || ""); setPontosMulta(String(m.pontos ?? 0)); setValorMulta(String(m.valorTotal ?? 0)); };
+  const excluirMulta = (m) => solicitarConfirmacaoExclusao({ titulo: "Confirmar exclusão de multa", descricao: `Deseja excluir a multa ${m.auto} de ${nomeDoVeiculo(m.veiculoId)}?`, aoConfirmar: () => setFrotaBase((prev) => ({ ...prev, multas: (prev.multas || []).filter((item) => Number(item.id) !== Number(m.id)) })) });
 
   const renderBarraFiltroVeiculos = () => (
     <div style={{ display: "flex", flexWrap: "wrap", gap: 10, marginBottom: 14, alignItems: "center" }}>
-      <select
-        aria-label="Filtrar veículos"
-        value={veiculoSelecionadoId || ""}
-        onChange={(e) => {
-          const val = e.target.value ? Number(e.target.value) : null;
-          setVeiculoSelecionadoId(val);
-          if (val) {
-            setVeiculoIdLancamento(val);
-            setVeiculosMarcadosIds([val]);
-          }
-        }}
-        style={{ padding: "8px 12px", borderRadius: 8, border: "1px solid var(--borda)", minWidth: 260 }}
-      >
+      <select aria-label="Filtrar veículos" value={veiculoSelecionadoId || ""} onChange={(e) => { const val = e.target.value ? Number(e.target.value) : null; setVeiculoSelecionadoId(val); if (val) { setVeiculoIdLancamento(val); setVeiculosMarcadosIds([val]); } }} style={{ padding: "8px 12px", borderRadius: 8, border: "1px solid var(--borda)", minWidth: 260 }}>
         <option value="">Todos os veículos ({veiculosEmpresa.length})</option>
-        {veiculosEmpresa.map((v) => (
-          <option key={v.id} value={v.id}>{v.placa} — {v.modelo}</option>
-        ))}
+        {veiculosEmpresa.map((v) => <option key={v.id} value={v.id}>{v.placa} — {v.modelo}</option>)}
       </select>
-      {veiculoSelecionadoId && (
-        <button type="button" className="btn-secondary" onClick={() => setVeiculoSelecionadoId(null)}>
-          Limpar filtro
-        </button>
-      )}
+      {veiculoSelecionadoId && <button type="button" className="btn-secondary" onClick={() => setVeiculoSelecionadoId(null)}>Limpar filtro</button>}
     </div>
   );
 
@@ -1806,13 +1488,8 @@ function AppConteudo() {
     return (
       <section className="panel" style={{ marginBottom: 18 }}>
         <div className="dash-card-header">
-          <div>
-            <h2 style={{ margin: 0 }}>Abastecimento {veiculoSelecionado ? `— ${veiculoSelecionado.placa}` : ""}</h2>
-            <p className="muted">Módulo independente de manutenção para registro, troca de carro, atualização e exclusão.</p>
-          </div>
-          {podeRelatorios && (
-            <button type="button" className="btn-outline-sm" onClick={() => handleAbrirRelatorioDoDashboard("R15")}>Abrir R15</button>
-          )}
+          <div><h2 style={{ margin: 0 }}>Abastecimento {veiculoSelecionado ? `— ${veiculoSelecionado.placa}` : ""}</h2><p className="muted">Módulo independente de manutenção.</p></div>
+          {podeRelatorios && <button type="button" className="btn-outline-sm" onClick={() => handleAbrirRelatorioDoDashboard("R15")}>Abrir R15</button>}
         </div>
         {renderBarraFiltroVeiculos()}
         <form onSubmit={lancarAbastecimentoDireto} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12, marginBottom: 16 }}>
@@ -1821,30 +1498,10 @@ function AppConteudo() {
           <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Combustível<select value={tipoAbast} onChange={(e) => setTipoAbast(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }}><option value="DIESEL">DIESEL</option><option value="GASOLINA">GASOLINA</option><option value="ELETRICA">ELETRICA</option></select></label>
           <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Litros / kWh<input type="number" step="0.1" value={qtdAbast} onChange={(e) => setQtdAbast(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
           <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Valor Total<input type="number" step="0.01" value={valorAbast} onChange={(e) => setValorAbast(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
-          <div style={{ display: "flex", alignItems: "end", gap: 6 }}>
-            <button type="submit" className="btn-primary" style={{ flex: 1 }}>{abastEditandoId ? "Atualizar" : "Registrar"}</button>
-            {abastEditandoId && <button type="button" className="btn-secondary" onClick={() => setAbastEditandoId(null)}>Cancelar</button>}
-          </div>
+          <div style={{ display: "flex", alignItems: "end", gap: 6 }}><button type="submit" className="btn-primary" style={{ flex: 1 }}>{abastEditandoId ? "Atualizar" : "Registrar"}</button>{abastEditandoId && <button type="button" className="btn-secondary" onClick={() => setAbastEditandoId(null)}>Cancelar</button>}</div>
         </form>
         <p className="muted" style={{ marginBottom: 10 }}><strong>{abastecimentosFiltrados.length}</strong> registro(s) · Total: <strong>{formatarMoeda(total, moeda, taxaEur)}</strong></p>
-        <div className="table-wrap">
-          <table>
-            <thead><tr><th>Carro que usou</th><th>Data</th><th>Tipo</th><th>Quantidade</th><th>Valor Total</th><th>Ações</th></tr></thead>
-            <tbody>
-              {abastecimentosFiltrados.map((a) => (
-                <tr key={a.id}>
-                  <td><strong>{nomeDoVeiculo(a.veiculoId)}</strong></td><td>{a.data}</td><td>{a.tipo}</td><td>{a.quantidade}</td><td>{formatarMoeda(a.valorTotal, moeda, taxaEur)}</td>
-                  <td>
-                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                      <button type="button" className="btn-secondary" onClick={() => editarAbastecimento(a)}>✏️ Refazer / Trocar Carro</button>
-                      <button type="button" className="btn-secondary" style={{ color: "#b91c1c", borderColor: "#fecaca", background: "#fef2f2" }} onClick={() => excluirAbastecimento(a)}>🗑️ Excluir</button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <div className="table-wrap"><table><thead><tr><th>Carro</th><th>Data</th><th>Tipo</th><th>Quantidade</th><th>Valor Total</th><th>Ações</th></tr></thead><tbody>{abastecimentosFiltrados.map((a) => <tr key={a.id}><td><strong>{nomeDoVeiculo(a.veiculoId)}</strong></td><td>{a.data}</td><td>{a.tipo}</td><td>{a.quantidade}</td><td>{formatarMoeda(a.valorTotal, moeda, taxaEur)}</td><td><div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}><button type="button" className="btn-secondary" onClick={() => editarAbastecimento(a)}>✏️ Refazer</button><button type="button" className="btn-secondary" style={{ color: "#b91c1c", borderColor: "#fecaca", background: "#fef2f2" }} onClick={() => excluirAbastecimento(a)}>🗑️ Excluir</button></div></td></tr>)}</tbody></table></div>
       </section>
     );
   };
@@ -1854,62 +1511,22 @@ function AppConteudo() {
     return (
       <section className="panel" style={{ marginBottom: 18 }}>
         <div className="dash-card-header">
-          <div>
-            <h2 style={{ margin: 0 }}>Troca de Óleo {veiculoSelecionado ? `— ${veiculoSelecionado.placa}` : ""}</h2>
-            <p className="muted">Alerta automático de vencimento por <strong>data</strong> e por <strong>KM rodado</strong>.</p>
-          </div>
-          {podeRelatorios && (
-            <button type="button" className="btn-outline-sm" onClick={() => handleAbrirRelatorioDoDashboard("R09")}>Abrir R09</button>
-          )}
+          <div><h2 style={{ margin: 0 }}>Troca de Óleo {veiculoSelecionado ? `— ${veiculoSelecionado.placa}` : ""}</h2><p className="muted">Alerta automático por data e KM.</p></div>
+          {podeRelatorios && <button type="button" className="btn-outline-sm" onClick={() => handleAbrirRelatorioDoDashboard("R09")}>Abrir R09</button>}
         </div>
-        {alertasOleoEmpresa.length > 0 && (
-          <div style={{ marginBottom: 14, padding: 12, borderRadius: 10, background: "#fef2f2", border: "1px solid #fecaca", color: "#991b1b" }}>
-            <strong>Alertas ativos de óleo ({alertasOleoEmpresa.length}):</strong>{" "}
-            {alertasOleoEmpresa.map((a) => `${a.placa} — ${a.resumo}`).join(" | ")}
-          </div>
-        )}
+        {alertasOleoEmpresa.length > 0 && <div style={{ marginBottom: 14, padding: 12, borderRadius: 10, background: "#fef2f2", border: "1px solid #fecaca", color: "#991b1b" }}><strong>Alertas ativos ({alertasOleoEmpresa.length}):</strong> {alertasOleoEmpresa.map((a) => `${a.placa} — ${a.resumo}`).join(" | ")}</div>}
         {renderBarraFiltroVeiculos()}
         <form onSubmit={lancarTrocaOleo} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12, marginBottom: 16 }}>
           {renderSeletorVeiculoLancamento()}
-          <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Data da Troca<input type="date" value={dataOleo} onChange={(e) => setDataOleo(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
-          <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>KM da Troca (atual: {Number(kmAtualAlvo).toLocaleString("pt-BR")})<input type="number" value={kmOleo} onChange={(e) => setKmOleo(e.target.value)} placeholder={String(kmAtualAlvo)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
+          <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Data<input type="date" value={dataOleo} onChange={(e) => setDataOleo(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
+          <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>KM ({Number(kmAtualAlvo).toLocaleString("pt-BR")})<input type="number" value={kmOleo} onChange={(e) => setKmOleo(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
           <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Validade (dias)<input type="number" min="1" value={intervaloDiasOleo} onChange={(e) => setIntervaloDiasOleo(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
           <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Validade (KM)<input type="number" min="100" value={intervaloKmOleo} onChange={(e) => setIntervaloKmOleo(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
-          <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Tipo de Óleo<input type="text" value={tipoOleo} onChange={(e) => setTipoOleo(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
+          <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Óleo<input type="text" value={tipoOleo} onChange={(e) => setTipoOleo(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
           <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Valor<input type="number" step="0.01" value={valorOleo} onChange={(e) => setValorOleo(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
-          <div style={{ display: "flex", alignItems: "end", gap: 6 }}>
-            <button type="submit" className="btn-primary" style={{ flex: 1 }}>{oleoEditandoId ? "Atualizar" : "Salvar"}</button>
-            {oleoEditandoId && <button type="button" className="btn-secondary" onClick={() => setOleoEditandoId(null)}>Cancelar</button>}
-          </div>
+          <div style={{ display: "flex", alignItems: "end", gap: 6 }}><button type="submit" className="btn-primary" style={{ flex: 1 }}>{oleoEditandoId ? "Atualizar" : "Salvar"}</button>{oleoEditandoId && <button type="button" className="btn-secondary" onClick={() => setOleoEditandoId(null)}>Cancelar</button>}</div>
         </form>
-        <div className="table-wrap">
-          <table>
-            <thead><tr><th>Veículo</th><th>Óleo</th><th>Venc. Data</th><th>Venc. KM</th><th>Alerta</th><th>Valor</th><th>Ações</th></tr></thead>
-            <tbody>
-              {trocasOleoFiltradas.map((t) => {
-                const v = mapaVeiculos[Number(t.veiculoId)];
-                const alerta = avaliarAlertaOleo(t, v?.kmAtual);
-                const cor = alerta.nivel === "VENCIDO" ? { bg: "#fee2e2", fg: "#991b1b" } : alerta.nivel === "PROXIMO" ? { bg: "#fef9c3", fg: "#854d0e" } : { bg: "#dcfce7", fg: "#166534" };
-                return (
-                  <tr key={t.id}>
-                    <td><strong>{nomeDoVeiculo(t.veiculoId)}</strong></td>
-                    <td>{t.oleo}</td>
-                    <td>{alerta.dataVenc}</td>
-                    <td>{Number(alerta.kmVenc).toLocaleString("pt-BR")} km</td>
-                    <td><span className="status-pill" style={{ background: cor.bg, color: cor.fg }}>{alerta.resumo}</span></td>
-                    <td>{formatarMoeda(t.valorTotal, moeda, taxaEur)}</td>
-                    <td>
-                      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                        <button type="button" className="btn-secondary" onClick={() => editarTrocaOleo(t)}>✏️ Refazer / Trocar Carro</button>
-                        <button type="button" className="btn-secondary" style={{ color: "#b91c1c", borderColor: "#fecaca", background: "#fef2f2" }} onClick={() => excluirTrocaOleo(t)}>🗑️ Excluir</button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <div className="table-wrap"><table><thead><tr><th>Veículo</th><th>Óleo</th><th>Venc. Data</th><th>Venc. KM</th><th>Alerta</th><th>Valor</th><th>Ações</th></tr></thead><tbody>{trocasOleoFiltradas.map((t) => { const v = mapaVeiculos[Number(t.veiculoId)]; const alerta = avaliarAlertaOleo(t, v?.kmAtual); const cor = alerta.nivel === "VENCIDO" ? { bg: "#fee2e2", fg: "#991b1b" } : alerta.nivel === "PROXIMO" ? { bg: "#fef9c3", fg: "#854d0e" } : { bg: "#dcfce7", fg: "#166534" }; return <tr key={t.id}><td><strong>{nomeDoVeiculo(t.veiculoId)}</strong></td><td>{t.oleo}</td><td>{alerta.dataVenc}</td><td>{Number(alerta.kmVenc).toLocaleString("pt-BR")} km</td><td><span className="status-pill" style={{ background: cor.bg, color: cor.fg }}>{alerta.resumo}</span></td><td>{formatarMoeda(t.valorTotal, moeda, taxaEur)}</td><td><div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}><button type="button" className="btn-secondary" onClick={() => editarTrocaOleo(t)}>✏️ Refazer</button><button type="button" className="btn-secondary" style={{ color: "#b91c1c", borderColor: "#fecaca", background: "#fef2f2" }} onClick={() => excluirTrocaOleo(t)}>🗑️ Excluir</button></div></td></tr>; })}</tbody></table></div>
       </section>
     );
   };
@@ -1922,545 +1539,116 @@ function AppConteudo() {
     const anual = Math.max(0, (valorBem - residual) / vida);
     const acumulada = Math.min(Math.max(0, valorBem - residual), anual * anos);
     const contabil = Math.max(residual, valorBem - acumulada);
-
     return (
       <section className="panel" style={{ marginBottom: 18 }}>
-        <div className="dash-card-header">
-          <div>
-            <h2 style={{ margin: 0 }}>Depreciação da Frota {veiculoSelecionado ? `— ${veiculoSelecionado.placa}` : ""}</h2>
-            <p className="muted">Cálculo linear por vida útil, edição, exclusão e histórico salvo por veículo.</p>
-          </div>
-          {podeRelatorios && (
-            <button type="button" className="btn-outline-sm" onClick={() => handleAbrirRelatorioDoDashboard("R12")}>Abrir R12</button>
-          )}
-        </div>
+        <div className="dash-card-header"><div><h2 style={{ margin: 0 }}>Depreciação da Frota</h2></div>{podeRelatorios && <button type="button" className="btn-outline-sm" onClick={() => handleAbrirRelatorioDoDashboard("R12")}>Abrir R12</button>}</div>
         <form onSubmit={lancarDepreciacaoVeiculo} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 12, marginBottom: 16 }}>
           {renderSeletorVeiculoLancamento()}
           <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Valor do Bem<input type="number" step="0.01" value={valorBemDep} onChange={(e) => setValorBemDep(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
           <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Valor Residual<input type="number" step="0.01" value={valorResidualDep} onChange={(e) => setValorResidualDep(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
-          <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Vida Útil (anos)<input type="number" min="1" value={vidaUtilAnosDep} onChange={(e) => setVidaUtilAnosDep(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
-          <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Anos Decorridos<input type="number" min="0" value={anosDecorridosDep} onChange={(e) => setAnosDecorridosDep(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
-          <div style={{ display: "flex", alignItems: "end", gap: 6 }}>
-            <button type="submit" className="btn-primary" style={{ flex: 1 }}>{depEditandoId ? "Atualizar" : "Registrar"}</button>
-            {depEditandoId && <button type="button" className="btn-secondary" onClick={() => setDepEditandoId(null)}>Cancelar</button>}
-          </div>
+          <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Vida Útil<input type="number" min="1" value={vidaUtilAnosDep} onChange={(e) => setVidaUtilAnosDep(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
+          <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Anos<input type="number" min="0" value={anosDecorridosDep} onChange={(e) => setAnosDecorridosDep(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
+          <div style={{ display: "flex", alignItems: "end", gap: 6 }}><button type="submit" className="btn-primary" style={{ flex: 1 }}>{depEditandoId ? "Atualizar" : "Registrar"}</button>{depEditandoId && <button type="button" className="btn-secondary" onClick={() => setDepEditandoId(null)}>Cancelar</button>}</div>
         </form>
         <div className="metrics-grid" style={{ marginBottom: 16 }}>
-          <div className="metric-card"><h3>Depreciação Anual</h3><div className="big-value">{formatarMoeda(anual, moeda, taxaEur)}</div></div>
-          <div className="metric-card"><h3>Depreciação Acumulada</h3><div className="big-value">{formatarMoeda(acumulada, moeda, taxaEur)}</div></div>
-          <div className="metric-card"><h3>Valor Contábil Atual</h3><div className="big-value">{formatarMoeda(contabil, moeda, taxaEur)}</div></div>
+          <div className="metric-card"><h3>Anual</h3><div className="big-value">{formatarMoeda(anual, moeda, taxaEur)}</div></div>
+          <div className="metric-card"><h3>Acumulada</h3><div className="big-value">{formatarMoeda(acumulada, moeda, taxaEur)}</div></div>
+          <div className="metric-card"><h3>Contábil</h3><div className="big-value">{formatarMoeda(contabil, moeda, taxaEur)}</div></div>
         </div>
-        <div className="table-wrap">
-          <table>
-            <thead><tr><th>Veículo</th><th>Data</th><th>Anual</th><th>Acumulada</th><th>Valor Contábil</th><th>Ações</th></tr></thead>
-            <tbody>
-              {depreciacoesFiltradas.length === 0 ? (
-                <tr><td colSpan={6} style={{ textAlign: "center", color: "var(--muted)" }}>Nenhuma depreciação registrada para o filtro.</td></tr>
-              ) : (
-                depreciacoesFiltradas.map((d) => (
-                  <tr key={d.id}>
-                    <td><strong>{nomeDoVeiculo(d.veiculoId)}</strong></td><td>{d.data}</td><td>{formatarMoeda(d.anual, moeda, taxaEur)}</td><td>{formatarMoeda(d.acumulada, moeda, taxaEur)}</td><td>{formatarMoeda(d.contabil, moeda, taxaEur)}</td>
-                    <td>
-                      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                        <button type="button" className="btn-secondary" onClick={() => editarDepreciacao(d)}>✏️ Editar / Trocar Carro</button>
-                        <button type="button" className="btn-secondary" style={{ color: "#b91c1c", borderColor: "#fecaca", background: "#fef2f2" }} onClick={() => excluirDepreciacao(d)}>🗑️ Excluir</button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+        <div className="table-wrap"><table><thead><tr><th>Veículo</th><th>Data</th><th>Anual</th><th>Acumulada</th><th>Contábil</th><th>Ações</th></tr></thead><tbody>{depreciacoesFiltradas.map((d) => <tr key={d.id}><td><strong>{nomeDoVeiculo(d.veiculoId)}</strong></td><td>{d.data}</td><td>{formatarMoeda(d.anual, moeda, taxaEur)}</td><td>{formatarMoeda(d.acumulada, moeda, taxaEur)}</td><td>{formatarMoeda(d.contabil, moeda, taxaEur)}</td><td><div style={{ display: "flex", gap: 6 }}><button type="button" className="btn-secondary" onClick={() => editarDepreciacao(d)}>✏️ Editar</button><button type="button" className="btn-secondary" style={{ color: "#b91c1c", borderColor: "#fecaca", background: "#fef2f2" }} onClick={() => excluirDepreciacao(d)}>🗑️ Excluir</button></div></td></tr>)}</tbody></table></div>
       </section>
     );
   };
 
   const renderPainelDespesas = () => {
     const soma = (lista) => lista.reduce((s, i) => s + Number(i.valorTotal || 0), 0);
-    const totalComb = soma(abastecimentosFiltrados);
-    const totalOleo = soma(trocasOleoFiltradas);
-    const totalManut = soma(manutencoesFiltradas);
-    const totalPneus = soma(pneusFiltrados);
-    const totalBat = soma(bateriasFiltradas);
-    const totalEnc = soma(encargosFiltrados);
-    const totalMultas = soma(multasFiltradas);
-    const totalGeral = totalComb + totalOleo + totalManut + totalPneus + totalBat + totalEnc + totalMultas;
-
-    const linhasPorVeiculo = veiculosEmpresa.map((v) => {
-      const id = Number(v.id);
-      const daEmpresa = (lista) => lista.filter((x) => Number(x.empresaId) === Number(empresaEfetivaId) && Number(x.veiculoId) === id);
-      const comb = soma(daEmpresa(frotaBase.abastecimentos));
-      const oleo = soma(daEmpresa(frotaBase.trocasOleo || []));
-      const manut = soma(daEmpresa(frotaBase.manutencoes));
-      const pneu = soma(daEmpresa(frotaBase.pneus || []));
-      const bat = soma(daEmpresa(frotaBase.baterias || []));
-      const enc = soma(daEmpresa(frotaBase.encargosVeiculo || []));
-      const multa = soma(daEmpresa(frotaBase.multas || []));
-      const total = comb + oleo + manut + pneu + bat + enc + multa;
-      return { id, placa: v.placa, modelo: v.modelo, comb, oleo, manut, pneu, bat, enc, multa, total };
-    });
-
+    const totalGeral = soma(abastecimentosFiltrados) + soma(trocasOleoFiltradas) + soma(manutencoesFiltradas) + soma(pneusFiltrados) + soma(bateriasFiltradas) + soma(encargosFiltrados) + soma(multasFiltradas);
     return (
       <section className="panel" style={{ marginBottom: 18 }}>
-        <div className="dash-card-header">
-          <div>
-            <h2 style={{ margin: 0 }}>Despesas da Frota {veiculoSelecionado ? `— ${veiculoSelecionado.placa}` : ""}</h2>
-            <p className="muted">Consolidado total e detalhamento por veículo.</p>
-          </div>
-          <div style={{ display: "flex", gap: 8 }}>
-            <button type="button" className="btn-secondary" onClick={() => setModuloAtivo("manutencao")}>Ir para Manutenção</button>
-            {podeRelatorios && (
-              <button type="button" className="btn-outline-sm" onClick={() => handleAbrirRelatorioDoDashboard("R10")}>Abrir R10</button>
-            )}
-          </div>
-        </div>
+        <div className="dash-card-header"><div><h2 style={{ margin: 0 }}>Despesas da Frota</h2></div>{podeRelatorios && <button type="button" className="btn-outline-sm" onClick={() => handleAbrirRelatorioDoDashboard("R10")}>Abrir R10</button>}</div>
         {renderBarraFiltroVeiculos()}
-        <div className="metrics-grid" style={{ marginBottom: 16 }}>
-          <div className="metric-card"><h3>Total Geral</h3><div className="big-value">{formatarMoeda(totalGeral, moeda, taxaEur)}</div></div>
-          <div className="metric-card"><h3>Abastecimento</h3><div className="big-value">{formatarMoeda(totalComb, moeda, taxaEur)}</div></div>
-          <div className="metric-card"><h3>Óleo, Manut. &amp; Pneus</h3><div className="big-value">{formatarMoeda(totalOleo + totalManut + totalPneus, moeda, taxaEur)}</div></div>
-          <div className="metric-card"><h3>Baterias, Enc. &amp; Multas</h3><div className="big-value">{formatarMoeda(totalBat + totalEnc + totalMultas, moeda, taxaEur)}</div></div>
-        </div>
-        <h3 style={{ color: "var(--azul-marinho)", fontSize: "1rem", marginBottom: 8 }}>Detalhamento por Veículo</h3>
-        <div className="table-wrap">
-          <table>
-            <thead><tr><th>Veículo</th><th>Combustível</th><th>Óleo</th><th>Manutenção</th><th>Pneus</th><th>Baterias</th><th>Encargos</th><th>Multas</th><th>Total</th></tr></thead>
-            <tbody>
-              {linhasPorVeiculo.map((r) => (
-                <tr key={r.id}>
-                  <td><strong>{r.placa}</strong> — {r.modelo}</td>
-                  <td>{formatarMoeda(r.comb, moeda, taxaEur)}</td>
-                  <td>{formatarMoeda(r.oleo, moeda, taxaEur)}</td>
-                  <td>{formatarMoeda(r.manut, moeda, taxaEur)}</td>
-                  <td>{formatarMoeda(r.pneu, moeda, taxaEur)}</td>
-                  <td>{formatarMoeda(r.bat, moeda, taxaEur)}</td>
-                  <td>{formatarMoeda(r.enc, moeda, taxaEur)}</td>
-                  <td>{formatarMoeda(r.multa, moeda, taxaEur)}</td>
-                  <td><strong>{formatarMoeda(r.total, moeda, taxaEur)}</strong></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <div className="metrics-grid"><div className="metric-card"><h3>Total Geral</h3><div className="big-value">{formatarMoeda(totalGeral, moeda, taxaEur)}</div></div></div>
       </section>
     );
   };
 
-  const renderPainelMultas = () => {
-    const total = multasFiltradas.reduce((s, m) => s + Number(m.valorTotal || 0), 0);
-    return (
-      <section className="panel" style={{ marginBottom: 18 }}>
-        <div className="dash-card-header">
-          <div>
-            <h2 style={{ margin: 0 }}>Multas da Frota {veiculoSelecionado ? `— ${veiculoSelecionado.placa}` : ""}</h2>
-            <p className="muted">Selecione o veículo para lançar, editar ou excluir infrações.</p>
-          </div>
-          {podeRelatorios && (
-            <button type="button" className="btn-outline-sm" onClick={() => handleAbrirRelatorioDoDashboard("R11")}>Abrir R11</button>
-          )}
-        </div>
-        {renderBarraFiltroVeiculos()}
-        <form onSubmit={lancarMultaVeiculo} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12, marginBottom: 16 }}>
-          {renderSeletorVeiculoLancamento()}
-          <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Data<input type="date" value={dataMulta} onChange={(e) => setDataMulta(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
-          <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Auto / AIT<input type="text" value={autoMulta} onChange={(e) => setAutoMulta(e.target.value)} placeholder="Ex.: AIT-9021" style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
-          <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Descrição<input type="text" value={descricaoMulta} onChange={(e) => setDescricaoMulta(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
-          <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Pontos<input type="number" min="0" value={pontosMulta} onChange={(e) => setPontosMulta(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
-          <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Valor<input type="number" step="0.01" value={valorMulta} onChange={(e) => setValorMulta(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
-          <div style={{ display: "flex", alignItems: "end", gap: 6 }}>
-            <button type="submit" className="btn-primary" style={{ flex: 1 }}>{multaEditandoId ? "Atualizar" : "Lançar Multa"}</button>
-            {multaEditandoId && <button type="button" className="btn-secondary" onClick={() => setMultaEditandoId(null)}>Cancelar</button>}
-          </div>
-        </form>
-        <p className="muted" style={{ marginBottom: 10 }}><strong>{multasFiltradas.length}</strong> multa(s) · Total: <strong>{formatarMoeda(total, moeda, taxaEur)}</strong></p>
-        <div className="table-wrap">
-          <table>
-            <thead><tr><th>Veículo</th><th>Data</th><th>Auto</th><th>Descrição</th><th>Pontos</th><th>Valor</th><th>Ações</th></tr></thead>
-            <tbody>
-              {multasFiltradas.length === 0 ? (
-                <tr><td colSpan={7} style={{ textAlign: "center", color: "var(--muted)" }}>Nenhuma multa lançada para o filtro.</td></tr>
-              ) : (
-                multasFiltradas.map((m) => (
-                  <tr key={m.id}>
-                    <td><strong>{nomeDoVeiculo(m.veiculoId)}</strong></td><td>{m.data}</td><td>{m.auto}</td><td>{m.descricao}</td><td>{m.pontos} pts</td><td>{formatarMoeda(m.valorTotal, moeda, taxaEur)}</td>
-                    <td>
-                      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                        <button type="button" className="btn-secondary" onClick={() => editarMulta(m)}>✏️ Editar / Trocar Carro</button>
-                        <button type="button" className="btn-secondary" style={{ color: "#b91c1c", borderColor: "#fecaca", background: "#fef2f2" }} onClick={() => excluirMulta(m)}>🗑️ Excluir</button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
-    );
-  };
+  const renderPainelMultas = () => (
+    <section className="panel" style={{ marginBottom: 18 }}>
+      <div className="dash-card-header"><div><h2 style={{ margin: 0 }}>Multas da Frota</h2></div>{podeRelatorios && <button type="button" className="btn-outline-sm" onClick={() => handleAbrirRelatorioDoDashboard("R11")}>Abrir R11</button>}</div>
+      {renderBarraFiltroVeiculos()}
+      <form onSubmit={lancarMultaVeiculo} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12, marginBottom: 16 }}>
+        {renderSeletorVeiculoLancamento()}
+        <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Data<input type="date" value={dataMulta} onChange={(e) => setDataMulta(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
+        <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Auto<input type="text" value={autoMulta} onChange={(e) => setAutoMulta(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
+        <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Descrição<input type="text" value={descricaoMulta} onChange={(e) => setDescricaoMulta(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
+        <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Pontos<input type="number" value={pontosMulta} onChange={(e) => setPontosMulta(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
+        <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Valor<input type="number" step="0.01" value={valorMulta} onChange={(e) => setValorMulta(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
+        <div style={{ display: "flex", alignItems: "end", gap: 6 }}><button type="submit" className="btn-primary" style={{ flex: 1 }}>{multaEditandoId ? "Atualizar" : "Lançar"}</button>{multaEditandoId && <button type="button" className="btn-secondary" onClick={() => setMultaEditandoId(null)}>Cancelar</button>}</div>
+      </form>
+      <div className="table-wrap"><table><thead><tr><th>Veículo</th><th>Data</th><th>Auto</th><th>Descrição</th><th>Pontos</th><th>Valor</th><th>Ações</th></tr></thead><tbody>{multasFiltradas.map((m) => <tr key={m.id}><td><strong>{nomeDoVeiculo(m.veiculoId)}</strong></td><td>{m.data}</td><td>{m.auto}</td><td>{m.descricao}</td><td>{m.pontos} pts</td><td>{formatarMoeda(m.valorTotal, moeda, taxaEur)}</td><td><div style={{ display: "flex", gap: 6 }}><button type="button" className="btn-secondary" onClick={() => editarMulta(m)}>✏️ Editar</button><button type="button" className="btn-secondary" style={{ color: "#b91c1c", borderColor: "#fecaca", background: "#fef2f2" }} onClick={() => excluirMulta(m)}>🗑️ Excluir</button></div></td></tr>)}</tbody></table></div>
+    </section>
+  );
 
-  const renderPainelCalendario = () => {
-    const eventos = [];
-    (frotaBase.trocasOleo || [])
-      .filter((t) => Number(t.empresaId) === Number(empresaEfetivaId))
-      .forEach((t) => {
-        const v = mapaVeiculos[Number(t.veiculoId)];
-        const alerta = avaliarAlertaOleo(t, v?.kmAtual);
-        eventos.push({ id: `oleo-${t.id}`, veiculoId: t.veiculoId, data: alerta.dataVenc, tipo: "Troca de Óleo", detalhe: `${t.oleo} (${alerta.resumo})` });
-      });
-    (frotaBase.encargosVeiculo || [])
-      .filter((e) => Number(e.empresaId) === Number(empresaEfetivaId))
-      .forEach((e) => {
-        eventos.push({ id: `enc-${e.id}`, veiculoId: e.veiculoId, data: e.vencimento || e.data, tipo: e.tipo, detalhe: e.provedor || "Vencimento" });
-      });
-    (frotaBase.solicitacoesViagem || [])
-      .filter((s) => Number(s.empresaId) === Number(empresaEfetivaId))
-      .forEach((s) => {
-        eventos.push({ id: `sol-${s.id}`, veiculoId: s.veiculoId, data: s.dataSaida, tipo: `Solicitação (${s.status})`, detalhe: `${s.codigo} — ${s.destino}` });
-      });
-    const filtrados = eventos
-      .filter((ev) => (!veiculoSelecionadoId ? true : Number(ev.veiculoId) === Number(veiculoSelecionadoId)))
-      .sort((a, b) => String(a.data || "").localeCompare(String(b.data || "")));
-
-    return (
-      <section className="panel" style={{ marginBottom: 18 }}>
-        <div className="dash-card-header">
-          <div>
-            <h2 style={{ margin: 0 }}>Calendário de Revisões e Vistorias</h2>
-            <p className="muted">Agenda consolidada de vencimentos de óleo, encargos e saídas/vistorias.</p>
-          </div>
-          {podeRelatorios && (
-            <button type="button" className="btn-outline-sm" onClick={() => handleAbrirRelatorioDoDashboard("R09")}>Abrir R09</button>
-          )}
-        </div>
-        {renderBarraFiltroVeiculos()}
-        <div className="table-wrap">
-          <table>
-            <thead><tr><th>Data</th><th>Veículo</th><th>Evento</th><th>Detalhes</th></tr></thead>
-            <tbody>
-              {filtrados.length === 0 ? (
-                <tr><td colSpan={4} style={{ textAlign: "center", color: "var(--muted)" }}>Nenhum evento agendado para o filtro.</td></tr>
-              ) : (
-                filtrados.map((ev) => (
-                  <tr key={ev.id}>
-                    <td><strong>{ev.data || "—"}</strong></td><td>{nomeDoVeiculo(ev.veiculoId)}</td><td>{ev.tipo}</td><td>{ev.detalhe}</td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
-    );
-  };
+  const renderPainelCalendario = () => (
+    <section className="panel" style={{ marginBottom: 18 }}>
+      <div className="dash-card-header"><div><h2 style={{ margin: 0 }}>Calendário</h2></div></div>
+      {renderBarraFiltroVeiculos()}
+    </section>
+  );
 
   const renderPainelMotoristasESolicitacoes = () => (
     <section className="panel" style={{ marginBottom: 18 }}>
       <div className="dash-card-header">
-        <div>
-          <h2 style={{ margin: 0 }}>Motoristas e Solicitações de Viagem</h2>
-          <p className="muted">Cadastro, atualização (refazer), exclusão de motoristas, validade da CNH e vínculo com veículo.</p>
-        </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <div><h2 style={{ margin: 0 }}>Motoristas e Solicitações</h2></div>
+        <div style={{ display: "flex", gap: 8 }}>
           <button type="button" className="btn-secondary" onClick={abrirCadastroMotorista}>Cadastrar Motorista</button>
-          <button type="button" className="btn-primary" onClick={() => abrirModalSolicitacao(veiculoSelecionado?.id)}>Vincular Motorista / Solicitação</button>
+          <button type="button" className="btn-primary" onClick={() => abrirModalSolicitacao(veiculoSelecionado?.id)}>Vincular Motorista</button>
         </div>
       </div>
-
-      <div style={{ display: "flex", gap: 10, marginBottom: 12, flexWrap: "wrap" }}>
-        <input
-          type="text"
-          value={buscaMotoristaConsulta}
-          onChange={(e) => setBuscaMotoristaConsulta(e.target.value)}
-          placeholder="Buscar motorista por nome, CNH, categoria ou telefone..."
-          style={{ flex: "1 1 280px", padding: "9px 12px", borderRadius: 8, border: "1px solid var(--borda)", background: "#fff" }}
-        />
-        {buscaMotoristaConsulta && (
-          <button type="button" className="btn-secondary" onClick={() => setBuscaMotoristaConsulta("")}>Limpar busca</button>
-        )}
-      </div>
-
-      <h3 style={{ color: "var(--azul-marinho)", fontSize: "1rem", marginBottom: 8 }}>Motoristas Cadastrados ({motoristasConsultaFiltrados.length})</h3>
-      <div className="table-wrap" style={{ marginBottom: 18 }}>
-        <table>
-          <thead><tr><th>Nome</th><th>CNH</th><th>Modalidade</th><th>Validade CNH</th><th>Status</th><th>Telefone</th><th>Ações</th></tr></thead>
-          <tbody>
-            {motoristasConsultaFiltrados.length === 0 ? (
-              <tr><td colSpan={7} style={{ textAlign: "center", color: "var(--muted)" }}>Nenhum motorista encontrado.</td></tr>
-            ) : (
-              motoristasConsultaFiltrados.map((m) => {
-                const st = statusCnh(m.validadeCnh);
-                return (
-                  <tr key={m.id}>
-                    <td><strong>{m.nome}</strong></td><td>{m.cnh}</td><td>Categoria {m.modalidadeCnh}</td><td>{m.validadeCnh}</td>
-                    <td><span className="status-pill" style={{ background: st.vencida ? "#fee2e2" : "#dcfce7", color: st.vencida ? "#991b1b" : "#166534" }}>{st.texto}</span></td>
-                    <td>{m.telefone}</td>
-                    <td>
-                      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                        <button type="button" className="btn-secondary" onClick={() => abrirEditarMotorista(m)}>✏️ Refazer / Atualizar</button>
-                        <button type="button" className="btn-secondary" style={{ color: "#b91c1c", borderColor: "#fecaca", background: "#fef2f2" }} onClick={() => excluirMotorista(m)}>🗑️ Excluir</button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
-      </div>
-      <h3 style={{ color: "var(--azul-marinho)", fontSize: "1rem", marginBottom: 8 }}>Solicitações Vinculadas ({solicitacoesEmpresa.length})</h3>
-      <div className="table-wrap">
-        <table>
-          <thead><tr><th>Solicitação</th><th>Motorista</th><th>Veículo</th><th>KM Saída</th><th>KM Retorno</th><th>Status</th><th>Ação</th></tr></thead>
-          <tbody>
-            {solicitacoesEmpresa.map((s) => (
-              <tr key={s.id}>
-                <td><strong>{s.codigo}</strong></td><td>{nomeDoMotorista(s.motoristaId)}</td><td>{nomeDoVeiculo(s.veiculoId)}</td>
-                <td>{Number(s.kmSaida || 0).toLocaleString("pt-BR")} km</td>
-                <td>{s.kmRetorno != null ? `${Number(s.kmRetorno).toLocaleString("pt-BR")} km` : "Pendente"}</td>
-                <td>{s.status}</td>
-                <td>
-                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                    <button type="button" className="btn-secondary" onClick={() => abrirDevolucaoSolicitacao(s)}>Devolução / Vistoria</button>
-                    <button type="button" className="btn-secondary" onClick={() => abrirEditarSolicitacao(s)}>✏️ Refazer / Trocar Carro</button>
-                    <button type="button" className="btn-secondary" style={{ color: "#b91c1c", borderColor: "#fecaca", background: "#fef2f2" }} onClick={() => excluirSolicitacao(s)}>🗑️ Excluir</button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <input type="text" value={buscaMotoristaConsulta} onChange={(e) => setBuscaMotoristaConsulta(e.target.value)} placeholder="Buscar motorista..." style={{ width: "100%", padding: 9, borderRadius: 8, border: "1px solid var(--borda)", marginBottom: 12 }} />
+      <div className="table-wrap" style={{ marginBottom: 16 }}><table><thead><tr><th>Nome</th><th>CNH</th><th>Categoria</th><th>Validade</th><th>Status</th><th>Ações</th></tr></thead><tbody>{motoristasConsultaFiltrados.map((m) => { const st = statusCnh(m.validadeCnh); return <tr key={m.id}><td><strong>{m.nome}</strong></td><td>{m.cnh}</td><td>{m.modalidadeCnh}</td><td>{m.validadeCnh}</td><td>{st.texto}</td><td><div style={{ display: "flex", gap: 6 }}><button type="button" className="btn-secondary" onClick={() => abrirEditarMotorista(m)}>✏️ Editar</button><button type="button" className="btn-secondary" style={{ color: "#b91c1c", borderColor: "#fecaca", background: "#fef2f2" }} onClick={() => excluirMotorista(m)}>🗑️ Excluir</button></div></td></tr>; })}</tbody></table></div>
+      <div className="table-wrap"><table><thead><tr><th>Código</th><th>Motorista</th><th>Veículo</th><th>KM Saída</th><th>Status</th><th>Ação</th></tr></thead><tbody>{solicitacoesEmpresa.map((s) => <tr key={s.id}><td><strong>{s.codigo}</strong></td><td>{nomeDoMotorista(s.motoristaId)}</td><td>{nomeDoVeiculo(s.veiculoId)}</td><td>{s.kmSaida} km</td><td>{s.status}</td><td><div style={{ display: "flex", gap: 6 }}><button type="button" className="btn-secondary" onClick={() => abrirDevolucaoSolicitacao(s)}>Devolução</button><button type="button" className="btn-secondary" onClick={() => abrirEditarSolicitacao(s)}>✏️ Editar</button><button type="button" className="btn-secondary" style={{ color: "#b91c1c", borderColor: "#fecaca", background: "#fef2f2" }} onClick={() => excluirSolicitacao(s)}>🗑️ Excluir</button></div></td></tr>)}</tbody></table></div>
     </section>
   );
 
-  const renderPainelDevolucaoEVistoria = () => {
-    const solAtual = solicitacoesEmpresa.find((s) => Number(s.id) === Number(solicitacaoDevolucaoId)) || null;
-    return (
-      <section className="panel folha-vistoria-print" style={{ marginBottom: 18 }}>
-        <div className="dash-card-header">
-          <div>
-            <h2 style={{ margin: 0 }}>Folha de Vistoria e Devolução {solAtual ? `— ${solAtual.codigo}` : ""}</h2>
-            <p className="muted no-print">Se o veículo não foi usado, clique em <strong>Cancelar / Não Usado</strong> para liberar o carro.</p>
-          </div>
-          <div className="no-print" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <button type="button" className="btn-secondary" onClick={() => window.print()}>Imprimir Folha</button>
-            <button type="button" className="btn-secondary" onClick={() => abrirModalSolicitacao(veiculoSelecionado?.id)}>Nova Solicitação</button>
-          </div>
+  const renderPainelDevolucaoEVistoria = () => (
+    <section className="panel" style={{ marginBottom: 18 }}>
+      <div className="dash-card-header"><div><h2 style={{ margin: 0 }}>Devolução e Vistoria</h2></div><button type="button" className="btn-secondary" onClick={cancelarSolicitacaoSemUso}>Cancelar / Não Usado</button></div>
+      <form onSubmit={confirmarDevolucaoEVistoria}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginBottom: 14 }}>
+          <label style={{ display: "grid", gap: 4 }}>KM Saída<input type="number" required value={kmSaidaForm} onChange={(e) => setKmSaidaForm(e.target.value)} style={{ padding: 9, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
+          <label style={{ display: "grid", gap: 4 }}>KM Retorno<input type="number" value={kmRetornoForm} onChange={(e) => setKmRetornoForm(e.target.value)} style={{ padding: 9, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
+          <label style={{ display: "grid", gap: 4 }}>KM Percorrido<input type="number" value={kmPercorridosForm} onChange={(e) => setKmPercorridosForm(e.target.value)} style={{ padding: 9, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
         </div>
-        <form onSubmit={confirmarDevolucaoEVistoria}>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12, marginBottom: 14 }}>
-            <label style={{ display: "grid", gap: 4, fontSize: "0.88rem", fontWeight: 600 }}>Solicitação vinculada<select value={solAtual ? solAtual.id : ""} onChange={(e) => { const escolhida = solicitacoesEmpresa.find((s) => Number(s.id) === Number(e.target.value)); if (escolhida) abrirDevolucaoSolicitacao(escolhida); }} style={{ padding: 9, borderRadius: 8, border: "1px solid var(--borda)" }}><option value="">Preenchimento avulso</option>{solicitacoesEmpresa.map((s) => <option key={s.id} value={s.id}>{s.codigo} ({s.status})</option>)}</select></label>
-            <label style={{ display: "grid", gap: 4, fontSize: "0.88rem", fontWeight: 600 }}>Motorista<select required value={vistoriaMotoristaId} onChange={(e) => setVistoriaMotoristaId(Number(e.target.value))} style={{ padding: 9, borderRadius: 8, border: "1px solid var(--borda)" }}>{motoristasEmpresa.map((m) => <option key={m.id} value={m.id}>{m.nome} — CNH {m.modalidadeCnh}</option>)}</select></label>
-            <label style={{ display: "grid", gap: 4, fontSize: "0.88rem", fontWeight: 600 }}>Veículo<select required value={vistoriaVeiculoId} onChange={(e) => setVistoriaVeiculoId(Number(e.target.value))} style={{ padding: 9, borderRadius: 8, border: "1px solid var(--borda)" }}>{veiculosEmpresa.map((v) => <option key={v.id} value={v.id}>{v.placa} — {v.modelo}</option>)}</select></label>
-          </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: 12, marginBottom: 14 }}>
-            <label style={{ display: "grid", gap: 4, fontSize: "0.88rem", fontWeight: 600 }}>KM de saída<input type="number" required value={kmSaidaForm} onChange={(e) => setKmSaidaForm(e.target.value)} style={{ padding: 9, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
-            <label style={{ display: "grid", gap: 4, fontSize: "0.88rem", fontWeight: 600 }}>KM de retorno<input type="number" value={kmRetornoForm} onChange={(e) => setKmRetornoForm(e.target.value)} style={{ padding: 9, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
-            <label style={{ display: "grid", gap: 4, fontSize: "0.88rem", fontWeight: 600 }}>KM percorrido<input type="number" value={kmPercorridosForm} onChange={(e) => setKmPercorridosForm(e.target.value)} style={{ padding: 9, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
-          </div>
-          <label style={{ display: "grid", gap: 4, fontSize: "0.88rem", fontWeight: 600, marginBottom: 14 }}>Ocorrências do trajeto<textarea rows={3} value={ocorrenciasForm} onChange={(e) => setOcorrenciasForm(e.target.value)} placeholder="Descreva avarias, atrasos, multas, cancelamento ou intercorrências..." style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)", fontFamily: "inherit" }} /></label>
-          <h3 style={{ color: "var(--azul-marinho)", fontSize: "1rem", marginBottom: 8 }}>Checklist de Vistoria — Saída e Retorno</h3>
-          <div className="table-wrap" style={{ marginBottom: 16 }}>
-            <table>
-              <thead><tr><th>Item de Vistoria</th><th style={{ width: 120, textAlign: "center" }}>Saída</th><th style={{ width: 120, textAlign: "center" }}>Retorno</th></tr></thead>
-              <tbody>
-                {CHECKLIST_ITENS.map((item) => (
-                  <tr key={item.id}>
-                    <td>{item.label}</td>
-                    <td style={{ textAlign: "center" }}><input type="checkbox" checked={Boolean(checklistSaidaForm[item.id])} onChange={(e) => setChecklistSaidaForm((prev) => ({ ...prev, [item.id]: e.target.checked }))} /></td>
-                    <td style={{ textAlign: "center" }}><input type="checkbox" checked={Boolean(checklistRetornoForm[item.id])} onChange={(e) => setChecklistRetornoForm((prev) => ({ ...prev, [item.id]: e.target.checked }))} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, flexWrap: "wrap" }}>
-            <button type="button" className="btn-secondary" onClick={cancelarSolicitacaoSemUso}>Cancelar / Não Usado</button>
-            {solAtual && (
-              <button type="button" className="btn-secondary" style={{ color: "#b91c1c", borderColor: "#fecaca", background: "#fef2f2" }} onClick={() => excluirSolicitacao(solAtual)}>🗑️ Excluir</button>
-            )}
-            <button type="submit" className="btn-primary">Confirmar Devolução e Vistoria</button>
-          </div>
-        </form>
-      </section>
-    );
-  };
+        <textarea rows={3} value={ocorrenciasForm} onChange={(e) => setOcorrenciasForm(e.target.value)} placeholder="Ocorrências..." style={{ width: "100%", padding: 10, borderRadius: 8, border: "1px solid var(--borda)", marginBottom: 14 }} />
+        <div className="table-wrap" style={{ marginBottom: 14 }}><table><thead><tr><th>Item</th><th>Saída</th><th>Retorno</th></tr></thead><tbody>{CHECKLIST_ITENS.map((item) => <tr key={item.id}><td>{item.label}</td><td><input type="checkbox" checked={Boolean(checklistSaidaForm[item.id])} onChange={(e) => setChecklistSaidaForm((prev) => ({ ...prev, [item.id]: e.target.checked }))} /></td><td><input type="checkbox" checked={Boolean(checklistRetornoForm[item.id])} onChange={(e) => setChecklistRetornoForm((prev) => ({ ...prev, [item.id]: e.target.checked }))} /></td></tr>)}</tbody></table></div>
+        <button type="submit" className="btn-primary">Confirmar Devolução e Vistoria</button>
+      </form>
+    </section>
+  );
 
-  const renderPainelManutencaoCompleto = () => {
-    const alvo = veiculoSelecionado || veiculosEmpresa[0];
-    const resumoSelecao = idsAlvoLancamento.length > 1 ? `${idsAlvoLancamento.length} veículos marcados para lançamento` : alvo ? `${alvo.placa} — ${alvo.modelo}` : "Nenhum veículo";
-    return (
-      <section className="panel" style={{ marginBottom: 18 }}>
-        <div className="dash-card-header">
-          <div>
-            <h2 style={{ margin: 0 }}>Manutenção e Lançamentos — {resumoSelecao}</h2>
-            <p className="muted">Bateria, pneus, revisão com mão de obra, seguro, IPVA, licenciamento e pedágio — com troca de veículo e exclusão confirmada.</p>
-          </div>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <button type="button" className="btn-secondary" onClick={abrirCadastroVeiculo}>Cadastrar Veículo</button>
-            {alvo && <button type="button" className="btn-secondary" style={{ color: "#b91c1c", borderColor: "#fecaca", background: "#fef2f2" }} onClick={() => abrirModalBaixaVeiculo(alvo)}>🗑️ Excluir / Baixa</button>}
-            {podeRelatorios && (
-              <button type="button" className="btn-outline-sm" onClick={() => handleAbrirRelatorioDoDashboard("R10")}>Abrir R10</button>
-            )}
-          </div>
+  const renderPainelManutencaoCompleto = () => (
+    <section className="panel" style={{ marginBottom: 18 }}>
+      <div className="dash-card-header"><div><h2 style={{ margin: 0 }}>Manutenção</h2></div><button type="button" className="btn-secondary" onClick={() => setAbaManutencao(abaManutencao === "lancamentos" ? "selecionar-veiculos" : "lancamentos")}>{abaManutencao === "lancamentos" ? "Selecionar Veículos" : "Voltar a Lançamentos"}</button></div>
+      {abaManutencao === "selecionar-veiculos" && (
+        <div style={{ marginBottom: 14 }}>
+          <input type="text" value={buscaVeiculoManutencao} onChange={(e) => setBuscaVeiculoManutencao(e.target.value)} placeholder="Buscar veículo..." style={{ width: "100%", padding: 8, borderRadius: 8, border: "1px solid var(--borda)", marginBottom: 8 }} />
+          <div style={{ display: "flex", gap: 8, marginBottom: 8 }}><button type="button" className="btn-secondary" onClick={marcarTodosFiltrados}>Marcar filtrados</button><button type="button" className="btn-secondary" onClick={limparMarcacaoVeiculos}>Limpar</button></div>
         </div>
-
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 14 }}>
-          <button type="button" className={abaManutencao === "lancamentos" ? "btn-primary" : "btn-secondary"} onClick={() => setAbaManutencao("lancamentos")}>Lançamentos</button>
-          <button type="button" className={abaManutencao === "selecionar-veiculos" ? "btn-primary" : "btn-secondary"} onClick={() => setAbaManutencao("selecionar-veiculos")}>Selecionar Veículos ({veiculosMarcadosIds.length}/{veiculosEmpresa.length})</button>
-        </div>
-
-        {abaManutencao === "selecionar-veiculos" ? (
-          <div style={{ marginBottom: 18, border: "1px solid var(--borda)", borderRadius: 12, padding: 14, background: "#f8fafc" }}>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
-              <input type="text" value={buscaVeiculoManutencao} onChange={(e) => setBuscaVeiculoManutencao(e.target.value)} placeholder="Buscar por placa, modelo ou status..." style={{ flex: "1 1 240px", padding: "9px 12px", borderRadius: 8, border: "1px solid var(--borda)", background: "#fff" }} />
-              <button type="button" className="btn-secondary" onClick={marcarTodosFiltrados}>Marcar filtrados</button>
-              <button type="button" className="btn-secondary" onClick={limparMarcacaoVeiculos}>Limpar</button>
-              <button type="button" className="btn-primary" onClick={() => setAbaManutencao("lancamentos")}>Ir para Lançamentos</button>
-            </div>
-            <div className="table-wrap" style={{ maxHeight: 300, overflowY: "auto" }}>
-              <table>
-                <thead><tr><th>Marcar</th><th>Placa</th><th>Modelo</th><th>Status</th><th>KM Atual</th></tr></thead>
-                <tbody>
-                  {veiculosFiltradosBusca.map((v) => {
-                    const marcado = veiculosMarcadosIds.includes(Number(v.id));
-                    return (
-                      <tr key={v.id} style={{ cursor: "pointer", background: marcado ? "#e8f1fb" : undefined }} onClick={() => alternarMarcacaoVeiculo(v.id)}>
-                        <td><input type="checkbox" checked={marcado} onChange={() => {}} /></td>
-                        <td><strong>{v.placa}</strong></td><td>{v.modelo}</td><td>{v.status}</td><td>{Number(v.kmAtual || 0).toLocaleString("pt-BR")} km</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        ) : (
-          <>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 16 }}>
-              {[
-                { id: "revisao", label: "Revisão / Mão de Obra" },
-                { id: "bateria", label: "Bateria" },
-                { id: "pneus", label: "Pneus" },
-                { id: "seguro", label: "Seguro" },
-                { id: "ipva", label: "IPVA" },
-                { id: "licenciamento", label: "Licenciamento" },
-                { id: "pedagio", label: "Pedágio" },
-              ].map((aba) => (
-                <button key={aba.id} type="button" className={abaLancamentoManutencao === aba.id ? "btn-primary" : "btn-secondary"} onClick={() => {
-                  setAbaLancamentoManutencao(aba.id);
-                  if (aba.id === "seguro") { setTipoEncargo("SEGURO"); setSeguradoraOuOrgao("Porto Seguro"); }
-                  else if (aba.id === "ipva") { setTipoEncargo("IPVA"); setSeguradoraOuOrgao("SEFAZ / DETRAN"); }
-                  else if (aba.id === "licenciamento") { setTipoEncargo("LICENCIAMENTO"); setSeguradoraOuOrgao("DETRAN / CRLV"); }
-                  else if (aba.id === "pedagio") { setTipoEncargo("PEDAGIO"); setSeguradoraOuOrgao("Concessionária / Tag"); }
-                }}>{aba.label}</button>
-              ))}
-            </div>
-
-            {abaLancamentoManutencao === "bateria" && (
-              <form onSubmit={lancarBateriaVeiculo} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12, marginBottom: 18 }}>
-                {renderSeletorVeiculoLancamento()}
-                <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Data<input type="date" value={dataLancamento} onChange={(e) => setDataLancamento(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
-                <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Marca<input type="text" value={marcaBateria} onChange={(e) => setMarcaBateria(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
-                <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Capacidade<input type="text" value={amperagemBateria} onChange={(e) => setAmperagemBateria(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
-                <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Valor<input type="number" step="0.01" value={valorBateria} onChange={(e) => setValorBateria(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
-                <div style={{ display: "flex", alignItems: "end", gap: 6 }}>
-                  <button type="submit" className="btn-primary" style={{ flex: 1 }}>{bateriaEditandoId ? "Atualizar" : "Salvar Bateria"}</button>
-                  {bateriaEditandoId && <button type="button" className="btn-secondary" onClick={() => setBateriaEditandoId(null)}>Cancelar</button>}
-                </div>
-              </form>
-            )}
-            {abaLancamentoManutencao === "pneus" && (
-              <form onSubmit={lancarPneuVeiculo} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12, marginBottom: 18 }}>
-                {renderSeletorVeiculoLancamento()}
-                <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Marca<input type="text" value={marcaPneu} onChange={(e) => setMarcaPneu(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
-                <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Medida<input type="text" value={medidaPneu} onChange={(e) => setMedidaPneu(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
-                <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Posição<input type="text" value={posicaoPneu} onChange={(e) => setPosicaoPneu(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
-                <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Valor<input type="number" step="0.01" value={valorPneu} onChange={(e) => setValorPneu(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
-                <div style={{ display: "flex", alignItems: "end", gap: 6 }}>
-                  <button type="submit" className="btn-primary" style={{ flex: 1 }}>{pneuEditandoId ? "Atualizar" : "Salvar Pneu"}</button>
-                  {pneuEditandoId && <button type="button" className="btn-secondary" onClick={() => setPneuEditandoId(null)}>Cancelar</button>}
-                </div>
-              </form>
-            )}
-            {abaLancamentoManutencao === "revisao" && (
-              <form onSubmit={lancarRevisaoMaoObra} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12, marginBottom: 18 }}>
-                {renderSeletorVeiculoLancamento()}
-                <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Descrição<input type="text" value={descricaoRevisao} onChange={(e) => setDescricaoRevisao(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
-                <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Mão de Obra<input type="number" step="0.01" value={valorMaoObra} onChange={(e) => setValorMaoObra(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
-                <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Peças<input type="number" step="0.01" value={valorPecasRevisao} onChange={(e) => setValorPecasRevisao(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
-                <div style={{ display: "flex", alignItems: "end", gap: 6 }}>
-                  <button type="submit" className="btn-primary" style={{ flex: 1 }}>{revisaoEditandoId ? "Atualizar" : "Salvar Revisão"}</button>
-                  {revisaoEditandoId && <button type="button" className="btn-secondary" onClick={() => setRevisaoEditandoId(null)}>Cancelar</button>}
-                </div>
-              </form>
-            )}
-            {["seguro", "ipva", "licenciamento", "pedagio"].includes(abaLancamentoManutencao) && (
-              <form onSubmit={lancarEncargoVeiculo} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12, marginBottom: 18 }}>
-                {renderSeletorVeiculoLancamento()}
-                <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Seguradora / Órgão<input type="text" value={seguradoraOuOrgao} onChange={(e) => setSeguradoraOuOrgao(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
-                <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Vencimento<input type="date" value={vencimentoEncargo} onChange={(e) => setVencimentoEncargo(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
-                <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Valor<input type="number" step="0.01" value={valorEncargo} onChange={(e) => setValorEncargo(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
-                <div style={{ display: "flex", alignItems: "end", gap: 6 }}>
-                  <button type="submit" className="btn-primary" style={{ flex: 1 }}>{encargoEditandoId ? "Atualizar" : `Salvar ${tipoEncargo}`}</button>
-                  {encargoEditandoId && <button type="button" className="btn-secondary" onClick={() => setEncargoEditandoId(null)}>Cancelar</button>}
-                </div>
-              </form>
-            )}
-          </>
-        )}
-
-        <div className="table-wrap">
-          <table>
-            <thead><tr><th>Tipo</th><th>Carro</th><th>Data / Vencimento</th><th>Detalhe</th><th>Valor</th><th>Ações</th></tr></thead>
-            <tbody>
-              {manutencoesFiltradas.map((m) => (
-                <tr key={`man-${m.id}`}>
-                  <td><strong>Manutenção</strong></td><td>{nomeDoVeiculo(m.veiculoId)}</td><td>{m.data}</td><td>{m.descricao}</td><td>{formatarMoeda(m.valorTotal, moeda, taxaEur)}</td>
-                  <td><div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}><button type="button" className="btn-secondary" onClick={() => editarRevisao(m)}>✏️ Refazer / Trocar Carro</button><button type="button" className="btn-secondary" style={{ color: "#b91c1c", borderColor: "#fecaca", background: "#fef2f2" }} onClick={() => excluirRevisao(m)}>🗑️ Excluir</button></div></td>
-                </tr>
-              ))}
-              {pneusFiltrados.map((p) => (
-                <tr key={`pne-${p.id}`}>
-                  <td><strong>Pneus</strong></td><td>{nomeDoVeiculo(p.veiculoId)}</td><td>{p.data}</td><td>{p.marca} · {p.medida} · {p.posicao}</td><td>{formatarMoeda(p.valorTotal, moeda, taxaEur)}</td>
-                  <td><div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}><button type="button" className="btn-secondary" onClick={() => editarPneu(p)}>✏️ Refazer / Trocar Carro</button><button type="button" className="btn-secondary" style={{ color: "#b91c1c", borderColor: "#fecaca", background: "#fef2f2" }} onClick={() => excluirPneu(p)}>🗑️ Excluir</button></div></td>
-                </tr>
-              ))}
-              {bateriasFiltradas.map((b) => (
-                <tr key={`bat-${b.id}`}>
-                  <td><strong>Bateria</strong></td><td>{nomeDoVeiculo(b.veiculoId)}</td><td>{b.data}</td><td>{b.marca} · {b.amperagem}</td><td>{formatarMoeda(b.valorTotal, moeda, taxaEur)}</td>
-                  <td><div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}><button type="button" className="btn-secondary" onClick={() => editarBateria(b)}>✏️ Refazer / Trocar Carro</button><button type="button" className="btn-secondary" style={{ color: "#b91c1c", borderColor: "#fecaca", background: "#fef2f2" }} onClick={() => excluirBateria(b)}>🗑️ Excluir</button></div></td>
-                </tr>
-              ))}
-              {encargosFiltrados.map((enc) => (
-                <tr key={`enc-${enc.id}`}>
-                  <td><strong>{enc.tipo}</strong></td><td>{nomeDoVeiculo(enc.veiculoId)}</td><td>{enc.vencimento || enc.data}</td><td>{enc.provedor}</td><td>{formatarMoeda(enc.valorTotal, moeda, taxaEur)}</td>
-                  <td><div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}><button type="button" className="btn-secondary" onClick={() => editarEncargo(enc)}>✏️ Refazer / Trocar Carro</button><button type="button" className="btn-secondary" style={{ color: "#b91c1c", borderColor: "#fecaca", background: "#fef2f2" }} onClick={() => excluirEncargo(enc)}>🗑️ Excluir</button></div></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-    );
-  };
+      )}
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
+        {["revisao", "bateria", "pneus", "seguro", "ipva", "licenciamento", "pedagio"].map((aba) => <button key={aba} type="button" className={abaLancamentoManutencao === aba ? "btn-primary" : "btn-secondary"} onClick={() => setAbaLancamentoManutencao(aba)}>{aba.toUpperCase()}</button>)}
+      </div>
+      {abaLancamentoManutencao === "revisao" && <form onSubmit={lancarRevisaoMaoObra} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 10 }}>{renderSeletorVeiculoLancamento()}<input value={descricaoRevisao} onChange={(e) => setDescricaoRevisao(e.target.value)} /><input type="number" value={valorMaoObra} onChange={(e) => setValorMaoObra(e.target.value)} /><input type="number" value={valorPecasRevisao} onChange={(e) => setValorPecasRevisao(e.target.value)} /><button type="submit" className="btn-primary">Salvar</button></form>}
+      {abaLancamentoManutencao === "bateria" && <form onSubmit={lancarBateriaVeiculo} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 10 }}>{renderSeletorVeiculoLancamento()}<input value={marcaBateria} onChange={(e) => setMarcaBateria(e.target.value)} /><input value={amperagemBateria} onChange={(e) => setAmperagemBateria(e.target.value)} /><input type="number" value={valorBateria} onChange={(e) => setValorBateria(e.target.value)} /><button type="submit" className="btn-primary">Salvar</button></form>}
+      {abaLancamentoManutencao === "pneus" && <form onSubmit={lancarPneuVeiculo} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 10 }}>{renderSeletorVeiculoLancamento()}<input value={marcaPneu} onChange={(e) => setMarcaPneu(e.target.value)} /><input value={medidaPneu} onChange={(e) => setMedidaPneu(e.target.value)} /><input type="number" value={valorPneu} onChange={(e) => setValorPneu(e.target.value)} /><button type="submit" className="btn-primary">Salvar</button></form>}
+      {["seguro", "ipva", "licenciamento", "pedagio"].includes(abaLancamentoManutencao) && <form onSubmit={lancarEncargoVeiculo} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 10 }}>{renderSeletorVeiculoLancamento()}<input value={seguradoraOuOrgao} onChange={(e) => setSeguradoraOuOrgao(e.target.value)} /><input type="date" value={vencimentoEncargo} onChange={(e) => setVencimentoEncargo(e.target.value)} /><input type="number" value={valorEncargo} onChange={(e) => setValorEncargo(e.target.value)} /><button type="submit" className="btn-primary">Salvar</button></form>}
+    </section>
+  );
 
   const renderConteudoModulo = () => {
     if (moduloAtivo === "bi" && podeRelatorios) {
-      return (
-        <DashboardBIInterativo
-          dadosFrota={frotaBase}
-          empresaId={empresaAtual.id}
-          empresaNome={empresaAtual.nome}
-          moeda={moeda}
-          taxaEur={taxaEur}
-          veiculoSelecionadoId={veiculoSelecionadoId}
-          onSelecionarVeiculo={(id) => setVeiculoSelecionadoId(id)}
-          onVoltarOperacao={() => setModuloAtivo("veiculos")}
-        />
-      );
+      return <DashboardBIInterativo dadosFrota={frotaBase} empresaId={empresaAtual.id} empresaNome={empresaAtual.nome} moeda={moeda} taxaEur={taxaEur} veiculoSelecionadoId={veiculoSelecionadoId} onSelecionarVeiculo={setVeiculoSelecionadoId} onVoltarOperacao={() => setModuloAtivo("veiculos")} />;
     }
     if (moduloAtivo === "combustivel") return renderPainelAbastecimento();
     if (moduloAtivo === "troca-oleo") return renderPainelTrocaOleo();
@@ -2472,97 +1660,35 @@ function AppConteudo() {
     if (moduloAtivo === "multas") return renderPainelMultas();
     if (moduloAtivo === "calendario") return renderPainelCalendario();
 
-    if (moduloAtivo === "pneus") {
-      const total = pneusFiltrados.reduce((s, p) => s + Number(p.valorTotal || 0), 0);
-      return (
-        <section className="panel" style={{ marginBottom: 18 }}>
-          <div className="dash-card-header">
-            <h2>Pneus Trocados {veiculoSelecionado ? `— ${veiculoSelecionado.placa}` : ""}</h2>
-            {podeRelatorios && <button type="button" className="btn-outline-sm" onClick={() => handleAbrirRelatorioDoDashboard("R09")}>Abrir R09</button>}
-          </div>
-          {renderBarraFiltroVeiculos()}
-          <p className="muted" style={{ marginBottom: 10 }}><strong>{pneusFiltrados.length}</strong> troca(s) · Total: <strong>{formatarMoeda(total, moeda, taxaEur)}</strong></p>
-          <div className="table-wrap"><table><thead><tr><th>Carro / Placa</th><th>Data</th><th>Posição</th><th>Marca / Medida</th><th>KM</th><th>Valor</th><th>Ações</th></tr></thead><tbody>{pneusFiltrados.map((p) => <tr key={p.id}><td><strong>{nomeDoVeiculo(p.veiculoId)}</strong></td><td>{p.data}</td><td>{p.posicao}</td><td>{p.marca} · {p.medida}</td><td>{Number(p.kmTroca || 0).toLocaleString("pt-BR")} km</td><td>{formatarMoeda(p.valorTotal, moeda, taxaEur)}</td><td><div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}><button type="button" className="btn-secondary" onClick={() => { editarPneu(p); setModuloAtivo("manutencao"); }}>✏️ Refazer / Trocar Carro</button><button type="button" className="btn-secondary" style={{ color: "#b91c1c", borderColor: "#fecaca", background: "#fef2f2" }} onClick={() => excluirPneu(p)}>🗑️ Excluir</button></div></td></tr>)}</tbody></table></div>
-        </section>
-      );
-    }
-
-    if (moduloAtivo === "veiculos" || moduloAtivo === "consultar-veiculo" || moduloAtivo === "disponibilidade") {
-      return (
-        <section className="panel" style={{ marginBottom: 18 }}>
-          <div className="dash-card-header">
-            <div>
-              <h2 style={{ margin: 0 }}>Consultar Veículo — {moduloAtivo === "consultar-veiculo" ? "Consulta Completa" : moduloMeta.label}</h2>
-              <p className="muted">
-                Nível: <strong>{planoEmpresaAtual.nome}</strong> · Frota:{" "}
-                <strong>
-                  {planoEmpresaAtual.limiteVeiculos === null
-                    ? `${veiculosEmpresa.length} / Ilimitado`
-                    : `${veiculosEmpresa.length} / ${planoEmpresaAtual.limiteVeiculos} veículos`}
-                </strong>
-              </p>
-            </div>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <button type="button" className="btn-secondary" onClick={abrirCadastroVeiculo}>Cadastrar Veículo</button>
-              <button type="button" className="btn-secondary" onClick={() => abrirModalSolicitacao(veiculoSelecionado?.id)}>Vincular Motorista</button>
-              <button type="button" className="btn-outline-sm" onClick={() => { setModuloAtivo("manutencao"); setAbaManutencao("lancamentos"); }}>Manutenção / Lançamentos</button>
-            </div>
-          </div>
-          <div style={{ display: "flex", gap: 10, marginBottom: 14, flexWrap: "wrap" }}>
-            <input
-              type="text"
-              autoFocus={moduloAtivo === "consultar-veiculo"}
-              value={buscaVeiculoConsulta}
-              onChange={(e) => setBuscaVeiculoConsulta(e.target.value)}
-              placeholder="Buscar veículo por placa, modelo ou status..."
-              style={{ flex: "1 1 280px", padding: "9px 12px", borderRadius: 8, border: "1px solid var(--borda)", background: "#fff" }}
-            />
-            {buscaVeiculoConsulta && (
-              <button type="button" className="btn-secondary" onClick={() => setBuscaVeiculoConsulta("")}>Limpar busca</button>
-            )}
-          </div>
-          <div className="table-wrap">
-            <table>
-              <thead><tr><th>Placa</th><th>Modelo</th><th>Status</th><th>KM Atual</th><th>Revisão</th><th>Ações</th></tr></thead>
-              <tbody>
-                {veiculosConsultaFiltrados.length === 0 ? (
-                  <tr><td colSpan={6} style={{ textAlign: "center", color: "var(--muted)" }}>Nenhum veículo encontrado.</td></tr>
-                ) : (
-                  veiculosConsultaFiltrados.map((v) => (
-                    <tr key={v.id} style={{ cursor: "pointer", background: Number(veiculoSelecionadoId) === Number(v.id) ? "#e8f1fb" : undefined }} onClick={() => setVeiculoSelecionadoId(v.id)}>
-                      <td><strong>{v.placa}</strong></td><td>{v.modelo}</td><td>{v.status}</td>
-                      <td>{Number(v.kmAtual || 0).toLocaleString("pt-BR")} km</td><td>{v.revisaoPendente ? "Pendente" : "Em dia"}</td>
-                      <td>
-                        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                          <button type="button" className="btn-secondary" onClick={(e) => { e.stopPropagation(); abrirEditarVeiculo(v); }}>✏️ Refazer / Atualizar</button>
-                          <button type="button" className="btn-secondary" onClick={(e) => { e.stopPropagation(); abrirModalSolicitacao(v.id); }}>Solicitação</button>
-                          <button type="button" className="btn-secondary" style={{ color: "#b91c1c", borderColor: "#fecaca", background: "#fef2f2" }} onClick={(e) => { e.stopPropagation(); abrirModalBaixaVeiculo(v); }}>🗑️ Excluir / Baixa</button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-          {baixasEmpresa.length > 0 && (
-            <div style={{ marginTop: 18 }}>
-              <h3 style={{ color: "var(--azul-marinho)", marginBottom: 8, fontSize: "1rem" }}>Histórico de Baixas / Exclusões ({baixasEmpresa.length})</h3>
-              <div className="table-wrap"><table><thead><tr><th>Placa</th><th>Modelo</th><th>Motivo</th><th>Data</th><th>Observação</th></tr></thead><tbody>{baixasEmpresa.map((b) => <tr key={b.id}><td><strong>{b.placa}</strong></td><td>{b.modelo}</td><td>{labelMotivoBaixa(b.motivo)}</td><td>{b.data}</td><td>{b.observacao || "—"}</td></tr>)}</tbody></table></div>
-            </div>
-          )}
-        </section>
-      );
-    }
-
     return (
       <section className="panel" style={{ marginBottom: 18 }}>
         <div className="dash-card-header">
-          <h2>{moduloMeta.label} {veiculoSelecionado ? `— ${veiculoSelecionado.placa}` : ""}</h2>
-          {podeRelatorios && <button type="button" className="btn-outline-sm" onClick={() => handleAbrirRelatorioDoDashboard(moduloMeta.relatorio)}>Abrir {moduloMeta.relatorio}</button>}
+          <div>
+            <h2 style={{ margin: 0 }}>Consultar Veículo — {moduloMeta.label}</h2>
+            <p className="muted">
+              ID: <strong>{empresaAtual.codigoId || empresaAtual.id}</strong> · Nível: <strong>{planoEmpresaAtual.nome}</strong> · Frota:{" "}
+              <strong>{planoEmpresaAtual.limiteVeiculos === null ? `${veiculosEmpresa.length} / Ilimitado` : `${veiculosEmpresa.length} / ${planoEmpresaAtual.limiteVeiculos} veículos`}</strong>
+            </p>
+          </div>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button type="button" className="btn-secondary" onClick={abrirCadastroVeiculo}>Cadastrar Veículo</button>
+            <button type="button" className="btn-secondary" onClick={() => abrirModalSolicitacao(veiculoSelecionado?.id)}>Vincular Motorista</button>
+          </div>
         </div>
-        <p className="muted" style={{ marginBottom: 12 }}>{moduloMeta.resumo}</p>
-        {renderBarraFiltroVeiculos()}
+        <input type="text" value={buscaVeiculoConsulta} onChange={(e) => setBuscaVeiculoConsulta(e.target.value)} placeholder="Buscar veículo por placa ou modelo..." style={{ width: "100%", padding: 9, borderRadius: 8, border: "1px solid var(--borda)", marginBottom: 14 }} />
+        <div className="table-wrap">
+          <table>
+            <thead><tr><th>Placa</th><th>Modelo</th><th>Status</th><th>KM Atual</th><th>Revisão</th><th>Ações</th></tr></thead>
+            <tbody>
+              {veiculosConsultaFiltrados.map((v) => (
+                <tr key={v.id} onClick={() => setVeiculoSelecionadoId(v.id)} style={{ cursor: "pointer" }}>
+                  <td><strong>{v.placa}</strong></td><td>{v.modelo}</td><td>{v.status}</td><td>{Number(v.kmAtual || 0).toLocaleString("pt-BR")} km</td><td>{v.revisaoPendente ? "Pendente" : "Em dia"}</td>
+                  <td><div style={{ display: "flex", gap: 6 }}><button type="button" className="btn-secondary" onClick={(e) => { e.stopPropagation(); abrirEditarVeiculo(v); }}>✏️ Editar</button><button type="button" className="btn-secondary" style={{ color: "#b91c1c", borderColor: "#fecaca", background: "#fef2f2" }} onClick={(e) => { e.stopPropagation(); abrirModalBaixaVeiculo(v); }}>🗑️ Excluir</button></div></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </section>
     );
   };
@@ -2599,33 +1725,19 @@ function AppConteudo() {
           </section>
 
           <section id="demonstracao-bi" className="dashboard-showcase">
-            <div className="dashboard-showcase-header">
-              <h2>O que existe dentro da plataforma</h2>
-              <span className="demo-badge">Visão demonstrativa</span>
-            </div>
+            <div className="dashboard-showcase-header"><h2>O que existe dentro da plataforma</h2><span className="demo-badge">Visão demonstrativa</span></div>
             <div className="dash-shell">
               <div className="dash-sidebar">
                 <div className="dash-sidebar-title">Módulos do Software</div>
-                <button type="button" className={`dash-side-btn ${abaDemo === "visao" ? "active" : ""}`} onClick={() => setAbaDemo("visao")}><span>Visão Geral &amp; Custos</span><span>›</span></button>
-                <button type="button" className={`dash-side-btn ${abaDemo === "pneus" ? "active" : ""}`} onClick={() => setAbaDemo("pneus")}><span>Controle de Pneus</span><span>›</span></button>
-                <button type="button" className={`dash-side-btn ${abaDemo === "combustivel" ? "active" : ""}`} onClick={() => setAbaDemo("combustivel")}><span>Combustível &amp; Consumo</span><span>›</span></button>
-                <button type="button" className={`dash-side-btn ${abaDemo === "relatorios" ? "active" : ""}`} onClick={() => setAbaDemo("relatorios")}><span>Relatórios R01–R18</span><span>›</span></button>
+                {Object.entries(DEMO_MODULOS).map(([key, mod]) => (
+                  <button key={key} type="button" className={`dash-side-btn ${abaDemo === key ? "active" : ""}`} onClick={() => setAbaDemo(key)}><span>{mod.titulo}</span><span>›</span></button>
+                ))}
               </div>
               <div className="dash-main">
                 <div className="dash-card">
-                  <div className="dash-card-header">
-                    <h4>{demoAtual.titulo}</h4>
-                    <button type="button" className="btn-secondary" onClick={() => solicitarAcessoSistema("veiculos", abaDemo === "relatorios" ? "relatorios" : "operacao")}>Abrir no Painel</button>
-                  </div>
+                  <div className="dash-card-header"><h4>{demoAtual.titulo}</h4><button type="button" className="btn-secondary" onClick={() => solicitarAcessoSistema("veiculos", abaDemo === "relatorios" ? "relatorios" : "operacao")}>Abrir no Painel</button></div>
                   <p className="muted">{demoAtual.descricao}</p>
-                  <div className="dash-demo-chips">
-                    {demoAtual.destaques.map((item) => (
-                      <div key={item.titulo} className="dash-demo-chip">
-                        <strong>{item.titulo}</strong>
-                        <span>{item.detalhe}</span>
-                      </div>
-                    ))}
-                  </div>
+                  <div className="dash-demo-chips">{demoAtual.destaques.map((item) => <div key={item.titulo} className="dash-demo-chip"><strong>{item.titulo}</strong><span>{item.detalhe}</span></div>)}</div>
                 </div>
               </div>
             </div>
@@ -2633,38 +1745,7 @@ function AppConteudo() {
         </main>
 
         <footer id="rodape-institucional" className="site-footer">
-          <div className="footer-grid">
-            <div className="footer-brand">
-              <div className="logo" style={{ color: "#ffffff" }}><div className="logo-icon">M</div><div>MARGATTO&apos;S<span>FROTAS</span></div></div>
-              <p>Plataforma operacional e analítica para gestão de veículos, custos, manutenção preventiva e relatórios gerenciais.</p>
-            </div>
-            <div className="footer-col">
-              <h4>Navegação</h4>
-              <ul>
-                <li><a href="#demonstracao-bi">Recursos &amp; Demonstração</a></li>
-                <li><a href="#rodape-institucional">Sobre a Plataforma</a></li>
-              </ul>
-            </div>
-            <div className="footer-col">
-              <h4>Módulos</h4>
-              <ul>
-                <li><a href="#demonstracao-bi" onClick={() => setAbaDemo("visao")}>Visão Geral &amp; Custos</a></li>
-                <li><a href="#demonstracao-bi" onClick={() => setAbaDemo("pneus")}>Pneus &amp; Óleo</a></li>
-                <li><a href="#demonstracao-bi" onClick={() => setAbaDemo("combustivel")}>Abastecimento</a></li>
-              </ul>
-            </div>
-            <div className="footer-col">
-              <h4>Conformidade</h4>
-              <ul>
-                <li><a href="#demonstracao-bi" onClick={() => setAbaDemo("relatorios")}>Catálogo R01–R18</a></li>
-                <li><a href="#rodape-institucional">Auditoria e Vistorias</a></li>
-              </ul>
-            </div>
-          </div>
-          <div className="footer-bottom">
-            <span>© 2026 Margatto&apos;s Frotas. Todos os direitos reservados.</span>
-            <span>Uberaba — MG · React + Vite</span>
-          </div>
+          <div className="footer-bottom"><span>© 2026 Margatto&apos;s Frotas. Todos os direitos reservados.</span><span>Uberaba — MG · React + Vite</span></div>
         </footer>
 
         {modalLoginAberto && (
@@ -2679,6 +1760,7 @@ function AppConteudo() {
                     onChange={(e) => {
                       const val = e.target.value;
                       setPerfilLogado(val);
+                      setErroLogin("");
                       if (val === "super_admin") setUsuarioLogin("gestor@margatto.com.br");
                       else if (val === "diretor") setUsuarioLogin("diretor@margatto.com.br");
                       else if (val === "gerente") setUsuarioLogin("gerente@margatto.com.br");
@@ -2690,23 +1772,37 @@ function AppConteudo() {
                     {PERFIS_USUARIO.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
                   </select>
                 </label>
+
                 {perfilLogado !== "super_admin" && (
                   <label style={{ display: "grid", gap: 4, fontSize: "0.9rem", fontWeight: 600 }}>
-                    Empresa
-                    <select value={empresaId} onChange={(e) => setEmpresaId(Number(e.target.value))} style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }}>
-                      {empresasDisponiveis.map((emp) => (
-                        <option key={emp.id} value={emp.id}>
-                          #{emp.id} — {emp.nome} (Nível {emp.nivel} · {emp.nivelAtivo ? "Ligado" : "Desligado"})
-                        </option>
-                      ))}
-                    </select>
+                    ID / EMPRESA
+                    <input
+                      type="text"
+                      required
+                      autoComplete="off"
+                      value={idEmpresaLogin}
+                      onChange={(e) => setIdEmpresaLogin(e.target.value)}
+                      placeholder="Ex.: 012026"
+                      style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }}
+                    />
                   </label>
                 )}
-                <label style={{ display: "grid", gap: 4, fontSize: "0.9rem", fontWeight: 600 }}>E-mail<input type="text" value={usuarioLogin} onChange={(e) => setUsuarioLogin(e.target.value)} style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
-                <label style={{ display: "grid", gap: 4, fontSize: "0.9rem", fontWeight: 600 }}>Senha<input type="password" value={senhaLogin} onChange={(e) => setSenhaLogin(e.target.value)} style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
+
+                <label style={{ display: "grid", gap: 4, fontSize: "0.9rem", fontWeight: 600 }}>
+                  E-mail
+                  <input type="text" value={usuarioLogin} onChange={(e) => setUsuarioLogin(e.target.value)} style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }} />
+                </label>
+
+                <label style={{ display: "grid", gap: 4, fontSize: "0.9rem", fontWeight: 600 }}>
+                  Senha
+                  <input type="password" value={senhaLogin} onChange={(e) => setSenhaLogin(e.target.value)} style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }} />
+                </label>
               </div>
-              {erroLogin && <p style={{ color: "#b91c1c", fontSize: "0.88rem" }}>{erroLogin}</p>}
-              <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}><button type="button" className="btn-secondary" onClick={() => setModalLoginAberto(false)}>Cancelar</button><button type="submit" className="btn-primary">Confirmar Login</button></div>
+              {erroLogin && <p style={{ color: "#b91c1c", fontSize: "0.88rem", marginTop: 0 }}>{erroLogin}</p>}
+              <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
+                <button type="button" className="btn-secondary" onClick={() => setModalLoginAberto(false)}>Cancelar</button>
+                <button type="submit" className="btn-primary">Confirmar Login</button>
+              </div>
             </form>
           </div>
         )}
@@ -2717,7 +1813,7 @@ function AppConteudo() {
   return (
     <div className="app-shell app-shell--logado">
       <header className="topbar no-print">
-        <div className="brand" style={{ cursor: "pointer" }} onClick={sairParaHome} title="Voltar para a página principal"><strong>MARGATTO&apos;S FROTAS</strong><span>Gestão Operacional e BI</span></div>
+        <div className="brand" style={{ cursor: "pointer" }} onClick={sairParaHome}><strong>MARGATTO&apos;S FROTAS</strong><span>Gestão Operacional e BI</span></div>
         <nav className="nav-acoes" aria-label="Navegação principal">
           <button type="button" className={abaAtiva === "operacao" ? "ativo" : ""} onClick={() => setAbaAtiva("operacao")}>Operação</button>
           {podeRelatorios && (
@@ -2726,25 +1822,22 @@ function AppConteudo() {
               <button type="button" className={abaAtiva === "relatorios" ? "ativo" : ""} onClick={() => setAbaAtiva("relatorios")}>Relatórios (R01–R18)</button>
             </>
           )}
-          {podeEquipe && (
-            <button type="button" className={abaAtiva === "equipe" ? "ativo" : ""} onClick={() => setAbaAtiva("equipe")}>Equipe</button>
-          )}
-          {isSuperAdmin && (
-            <button type="button" className={abaAtiva === "saas" ? "ativo" : ""} onClick={() => setAbaAtiva("saas")}>Gestor do Sistema</button>
-          )}
+          {podeEquipe && <button type="button" className={abaAtiva === "equipe" ? "ativo" : ""} onClick={() => setAbaAtiva("equipe")}>Equipe</button>}
+          {isSuperAdmin && <button type="button" className={abaAtiva === "saas" ? "ativo" : ""} onClick={() => setAbaAtiva("saas")}>Gestor do Sistema</button>}
           {podeEquipe && <button type="button" className="btn-outline-sm" onClick={abrirCadastroUsuario}>Cadastrar Usuário</button>}
           {isSuperAdmin ? (
-            <select aria-label="Selecionar empresa" value={empresaEfetivaId} onChange={(e) => { setEmpresaId(Number(e.target.value)); setVeiculoSelecionadoId(null); }}>
-              {empresasDisponiveis.map((emp) => <option key={emp.id} value={emp.id}>#{emp.id} — {emp.nome}</option>)}
+            <select aria-label="Selecionar empresa" value={empresaEfetivaId} onChange={(e) => { setEmpresaId(e.target.value); setVeiculoSelecionadoId(null); }}>
+              {empresasDisponiveis.map((emp) => <option key={emp.id} value={emp.id}>{emp.codigoId || emp.id} — {emp.nome}</option>)}
             </select>
           ) : (
-            <span className="tenant-badge">Empresa #{empresaEfetivaId}</span>
+            <span className="tenant-badge">ID {empresaEfetivaId}</span>
           )}
           <button type="button" onClick={() => setMoeda((prev) => (prev === "BRL" ? "EUR" : "BRL"))}>{moeda}</button>
           <span className="tenant-badge">{isSuperAdmin ? "SUPER_ADMIN" : labelPerfil(perfilLogado)}</span>
           <button type="button" className="btn-outline-sm" onClick={sairParaHome}>Sair</button>
         </nav>
       </header>
+
       <main className="conteudo-principal">
         {mensagemToast && <p className="aviso-carregando no-print">{mensagemToast}</p>}
         {carregando && <p className="aviso-carregando no-print">Carregando base da frota...</p>}
@@ -2754,6 +1847,7 @@ function AppConteudo() {
             onCadastrarEmpresa={handleCadastrarEmpresaSistema}
             onLigarNivelEmpresa={handleLigarNivelEmpresaSistema}
             onEnviarAcessoEmail={handleEnviarAcessoEmailSistema}
+            onMigrarCodigoEmpresa={handleMigrarCodigoEmpresa}
           />
         )}
         {abaAtiva === "equipe" && podeEquipe && (
@@ -2767,66 +1861,33 @@ function AppConteudo() {
         )}
         {abaAtiva === "operacao" && (
           <>
-            <section className="operacao-strip no-print" aria-label="Ações da operação">
+            <section className="operacao-strip no-print">
               <div className="operacao-header">
-                <strong>Operação — {empresaAtual.nome}</strong>
-                <span>
-                  Perfil: {isSuperAdmin ? "SUPER_ADMIN" : labelPerfil(perfilLogado)} · Nível {empresaAtual.nivel} ({empresaAtual.nivelAtivo ? "Ligado" : "Desligado"}) · Módulo ativo: {moduloMeta.label}
-                  {veiculoSelecionado ? ` · Carro: ${veiculoSelecionado.placa}` : ""}
-                </span>
+                <strong>Operação — {empresaAtual.nome} (ID {empresaAtual.codigoId || empresaAtual.id})</strong>
+                <span>Perfil: {isSuperAdmin ? "SUPER_ADMIN" : labelPerfil(perfilLogado)} · Nível {empresaAtual.nivel} ({empresaAtual.nivelAtivo ? "Ligado" : "Desligado"})</span>
               </div>
               <div className="operacao-botoes">
                 {acoesOperacaoVisiveis.map((acao) => (
-                  <button key={acao.id} type="button" className={moduloAtivo === acao.id ? "ativo" : ""} onClick={(e) => handleAcaoOperacao(acao, e)}>
-                    {acao.label}
-                  </button>
+                  <button key={acao.id} type="button" className={moduloAtivo === acao.id ? "ativo" : ""} onClick={(e) => handleAcaoOperacao(acao, e)}>{acao.label}</button>
                 ))}
-                {podeEquipe && <button type="button" onClick={abrirCadastroUsuario}>Cadastrar Usuário</button>}
               </div>
             </section>
             <div className="workspace-grid">
-              <aside className="painel-lateral no-print" aria-label="Painel da Empresa">
+              <aside className="painel-lateral no-print">
                 <div className="painel-lateral-titulo">Painel da Empresa</div>
                 <ul>
                   {menuLateralVisivel.map((item) => (
-                    <li key={item.id}>
-                      <button type="button" className={moduloAtivo === item.id ? "ativo" : ""} onClick={(e) => handleMenuLateral(item, e)}>
-                        <span>{item.label}</span><span>›</span>
-                      </button>
-                    </li>
+                    <li key={item.id}><button type="button" className={moduloAtivo === item.id ? "ativo" : ""} onClick={(e) => handleMenuLateral(item, e)}><span>{item.label}</span><span>›</span></button></li>
                   ))}
                 </ul>
-                {podeRelatorios && (
-                  <button type="button" className="abrir-relatorio-lateral" onClick={() => handleAbrirRelatorioDoDashboard(moduloMeta.relatorio)}>
-                    Abrir {moduloMeta.relatorio} em Relatórios
-                  </button>
-                )}
+                {podeRelatorios && <button type="button" className="abrir-relatorio-lateral" onClick={() => handleAbrirRelatorioDoDashboard(moduloMeta.relatorio)}>Abrir {moduloMeta.relatorio} em Relatórios</button>}
               </aside>
               <div className="workspace-conteudo">{renderConteudoModulo()}</div>
             </div>
           </>
         )}
-        {abaAtiva === "dashboard" && podeRelatorios && (
-          <DashboardBIInterativo
-            dadosFrota={frotaBase}
-            empresaId={empresaAtual.id}
-            empresaNome={empresaAtual.nome}
-            moeda={moeda}
-            taxaEur={taxaEur}
-            veiculoSelecionadoId={veiculoSelecionadoId}
-            onSelecionarVeiculo={(id) => setVeiculoSelecionadoId(id)}
-            onVoltarOperacao={() => setAbaAtiva("operacao")}
-          />
-        )}
-        {abaAtiva === "relatorios" && podeRelatorios && (
-          <RelatoriosCatalogoPanel
-            codigoInicial={relatorioAtivo}
-            moeda={moeda}
-            empresaId={empresaAtual.id}
-            empresas={empresasDisponiveis}
-            dadosFrota={frotaBase}
-          />
-        )}
+        {abaAtiva === "dashboard" && podeRelatorios && <DashboardBIInterativo dadosFrota={frotaBase} empresaId={empresaAtual.id} empresaNome={empresaAtual.nome} moeda={moeda} taxaEur={taxaEur} veiculoSelecionadoId={veiculoSelecionadoId} onSelecionarVeiculo={setVeiculoSelecionadoId} onVoltarOperacao={() => setAbaAtiva("operacao")} />}
+        {abaAtiva === "relatorios" && podeRelatorios && <RelatoriosCatalogoPanel codigoInicial={relatorioAtivo} moeda={moeda} empresaId={empresaAtual.id} empresas={empresasDisponiveis} dadosFrota={frotaBase} />}
       </main>
 
       {confirmacaoExclusao && (
@@ -2845,26 +1906,14 @@ function AppConteudo() {
       {modalUsuarioAberto && podeEquipe && (
         <div role="dialog" aria-modal="true" style={{ position: "fixed", inset: 0, background: "rgba(13, 27, 42, 0.65)", display: "grid", placeItems: "center", padding: 16, zIndex: 999 }} onClick={() => setModalUsuarioAberto(false)}>
           <form className="panel" style={{ width: "100%", maxWidth: 480 }} onSubmit={salvarNovoUsuario} onClick={(e) => e.stopPropagation()}>
-            <div className="dash-card-header"><h2 style={{ margin: 0 }}>{usuarioEditandoId ? "Refazer / Atualizar Usuário" : "Cadastrar Usuário"}</h2><button type="button" className="btn-secondary" onClick={() => setModalUsuarioAberto(false)}>Fechar</button></div>
+            <div className="dash-card-header"><h2 style={{ margin: 0 }}>{usuarioEditandoId ? "Atualizar Usuário" : "Cadastrar Usuário"}</h2><button type="button" className="btn-secondary" onClick={() => setModalUsuarioAberto(false)}>Fechar</button></div>
             <div style={{ display: "grid", gap: 12, marginBottom: 16 }}>
-              <label style={{ display: "grid", gap: 4, fontSize: "0.9rem", fontWeight: 600 }}>Nome<input type="text" value={novoUsuarioNome} onChange={(e) => setNovoUsuarioNome(e.target.value)} style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
-              <label style={{ display: "grid", gap: 4, fontSize: "0.9rem", fontWeight: 600 }}>E-mail<input type="email" value={novoUsuarioEmail} onChange={(e) => setNovoUsuarioEmail(e.target.value)} style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
-              <label style={{ display: "grid", gap: 4, fontSize: "0.9rem", fontWeight: 600 }}>Perfil<select value={novoUsuarioPerfil} onChange={(e) => setNovoUsuarioPerfil(e.target.value)} style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }}>{PERFIS_USUARIO.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select></label>
+              <label>Nome<input value={novoUsuarioNome} onChange={(e) => setNovoUsuarioNome(e.target.value)} /></label>
+              <label>E-mail<input type="email" value={novoUsuarioEmail} onChange={(e) => setNovoUsuarioEmail(e.target.value)} /></label>
+              <label>Perfil<select value={novoUsuarioPerfil} onChange={(e) => setNovoUsuarioPerfil(e.target.value)}>{PERFIS_USUARIO.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select></label>
             </div>
-            <div className="table-wrap" style={{ marginBottom: 14 }}>
-              <table>
-                <thead><tr><th>Usuário</th><th>Perfil</th><th>Ações</th></tr></thead>
-                <tbody>
-                  {usuariosEmpresa.map((u) => (
-                    <tr key={u.id}>
-                      <td>{u.nome}</td><td>{labelPerfil(u.perfil)}</td>
-                      <td><div style={{ display: "flex", gap: 6 }}><button type="button" className="btn-secondary" onClick={() => abrirEditarUsuario(u)}>✏️ Atualizar</button><button type="button" className="btn-secondary" style={{ color: "#b91c1c", borderColor: "#fecaca", background: "#fef2f2" }} onClick={() => excluirUsuario(u)}>🗑️ Excluir</button></div></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}><button type="button" className="btn-secondary" onClick={() => setModalUsuarioAberto(false)}>Cancelar</button><button type="submit" className="btn-primary">{usuarioEditandoId ? "Salvar Alterações" : "Salvar Usuário"}</button></div>
+            <div className="table-wrap" style={{ marginBottom: 14 }}><table><thead><tr><th>Usuário</th><th>Perfil</th><th>Ações</th></tr></thead><tbody>{usuariosEmpresa.map((u) => <tr key={u.id}><td>{u.nome}</td><td>{labelPerfil(u.perfil)}</td><td><div style={{ display: "flex", gap: 6 }}><button type="button" className="btn-secondary" onClick={() => abrirEditarUsuario(u)}>✏️</button><button type="button" className="btn-secondary" onClick={() => excluirUsuario(u)}>🗑️</button></div></td></tr>)}</tbody></table></div>
+            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}><button type="button" className="btn-secondary" onClick={() => setModalUsuarioAberto(false)}>Cancelar</button><button type="submit" className="btn-primary">Salvar</button></div>
           </form>
         </div>
       )}
@@ -2872,15 +1921,15 @@ function AppConteudo() {
       {modalCadastroVeiculoAberto && (
         <div role="dialog" aria-modal="true" style={{ position: "fixed", inset: 0, background: "rgba(13, 27, 42, 0.65)", display: "grid", placeItems: "center", padding: 16, zIndex: 999 }} onClick={() => setModalCadastroVeiculoAberto(false)}>
           <form className="panel" style={{ width: "100%", maxWidth: 460 }} onSubmit={salvarNovoVeiculo} onClick={(e) => e.stopPropagation()}>
-            <div className="dash-card-header"><h2 style={{ margin: 0 }}>{veiculoEditandoId ? "Refazer / Atualizar Veículo" : "Cadastrar Veículo"}</h2><button type="button" className="btn-secondary" onClick={() => setModalCadastroVeiculoAberto(false)}>Fechar</button></div>
+            <div className="dash-card-header"><h2 style={{ margin: 0 }}>{veiculoEditandoId ? "Atualizar Veículo" : "Cadastrar Veículo"}</h2><button type="button" className="btn-secondary" onClick={() => setModalCadastroVeiculoAberto(false)}>Fechar</button></div>
             <div style={{ display: "grid", gap: 12, marginBottom: 16 }}>
-              <label style={{ display: "grid", gap: 4, fontSize: "0.9rem", fontWeight: 600 }}>Placa<input type="text" value={novaPlaca} onChange={(e) => setNovaPlaca(e.target.value)} style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
-              <label style={{ display: "grid", gap: 4, fontSize: "0.9rem", fontWeight: 600 }}>Modelo<input type="text" value={novoModelo} onChange={(e) => setNovoModelo(e.target.value)} style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
-              <label style={{ display: "grid", gap: 4, fontSize: "0.9rem", fontWeight: 600 }}>Status<select value={novoStatus} onChange={(e) => setNovoStatus(e.target.value)} style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }}><option value="Ativo">Ativo</option><option value="Em rota">Em rota</option><option value="Em manutenção">Em manutenção</option></select></label>
-              <label style={{ display: "grid", gap: 4, fontSize: "0.9rem", fontWeight: 600 }}>KM Atual<input type="number" value={novoKmAtual} onChange={(e) => setNovoKmAtual(e.target.value)} style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
-              <label style={{ display: "flex", gap: 8, alignItems: "center" }}><input type="checkbox" checked={novaRevisaoPendente} onChange={(e) => setNovaRevisaoPendente(e.target.checked)} />Revisão pendente</label>
+              <label>Placa<input value={novaPlaca} onChange={(e) => setNovaPlaca(e.target.value)} /></label>
+              <label>Modelo<input value={novoModelo} onChange={(e) => setNovoModelo(e.target.value)} /></label>
+              <label>Status<select value={novoStatus} onChange={(e) => setNovoStatus(e.target.value)}><option value="Ativo">Ativo</option><option value="Em rota">Em rota</option><option value="Em manutenção">Em manutenção</option></select></label>
+              <label>KM Atual<input type="number" value={novoKmAtual} onChange={(e) => setNovoKmAtual(e.target.value)} /></label>
+              <label><input type="checkbox" checked={novaRevisaoPendente} onChange={(e) => setNovaRevisaoPendente(e.target.checked)} /> Revisão pendente</label>
             </div>
-            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}><button type="button" className="btn-secondary" onClick={() => setModalCadastroVeiculoAberto(false)}>Cancelar</button><button type="submit" className="btn-primary">{veiculoEditandoId ? "Salvar Alterações" : "Salvar Veículo"}</button></div>
+            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}><button type="button" className="btn-secondary" onClick={() => setModalCadastroVeiculoAberto(false)}>Cancelar</button><button type="submit" className="btn-primary">Salvar</button></div>
           </form>
         </div>
       )}
@@ -2888,15 +1937,15 @@ function AppConteudo() {
       {modalMotoristaAberto && (
         <div role="dialog" aria-modal="true" style={{ position: "fixed", inset: 0, background: "rgba(13, 27, 42, 0.65)", display: "grid", placeItems: "center", padding: 16, zIndex: 999 }} onClick={() => setModalMotoristaAberto(false)}>
           <form className="panel" style={{ width: "100%", maxWidth: 460 }} onSubmit={salvarNovoMotorista} onClick={(e) => e.stopPropagation()}>
-            <div className="dash-card-header"><h2 style={{ margin: 0 }}>{motoristaEditandoId ? "Refazer / Atualizar Motorista" : "Cadastrar Motorista"}</h2><button type="button" className="btn-secondary" onClick={() => setModalMotoristaAberto(false)}>Fechar</button></div>
+            <div className="dash-card-header"><h2 style={{ margin: 0 }}>{motoristaEditandoId ? "Atualizar Motorista" : "Cadastrar Motorista"}</h2><button type="button" className="btn-secondary" onClick={() => setModalMotoristaAberto(false)}>Fechar</button></div>
             <div style={{ display: "grid", gap: 12, marginBottom: 16 }}>
-              <label style={{ display: "grid", gap: 4, fontSize: "0.9rem", fontWeight: 600 }}>Nome<input type="text" value={nomeMotorista} onChange={(e) => setNomeMotorista(e.target.value)} style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
-              <label style={{ display: "grid", gap: 4, fontSize: "0.9rem", fontWeight: 600 }}>CNH<input type="text" value={cnhMotorista} onChange={(e) => setCnhMotorista(e.target.value)} style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
-              <label style={{ display: "grid", gap: 4, fontSize: "0.9rem", fontWeight: 600 }}>Categoria<select value={modalidadeCnh} onChange={(e) => setModalidadeCnh(e.target.value)} style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }}>{CATEGORIAS_CNH.map((cat) => <option key={cat} value={cat}>Categoria {cat}</option>)}</select></label>
-              <label style={{ display: "grid", gap: 4, fontSize: "0.9rem", fontWeight: 600 }}>Validade CNH<input type="date" value={validadeCnh} onChange={(e) => setValidadeCnh(e.target.value)} style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
-              <label style={{ display: "grid", gap: 4, fontSize: "0.9rem", fontWeight: 600 }}>Telefone<input type="text" value={telefoneMotorista} onChange={(e) => setTelefoneMotorista(e.target.value)} style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
+              <label>Nome<input value={nomeMotorista} onChange={(e) => setNomeMotorista(e.target.value)} /></label>
+              <label>CNH<input value={cnhMotorista} onChange={(e) => setCnhMotorista(e.target.value)} /></label>
+              <label>Categoria<select value={modalidadeCnh} onChange={(e) => setModalidadeCnh(e.target.value)}>{CATEGORIAS_CNH.map((cat) => <option key={cat} value={cat}>Categoria {cat}</option>)}</select></label>
+              <label>Validade CNH<input type="date" value={validadeCnh} onChange={(e) => setValidadeCnh(e.target.value)} /></label>
+              <label>Telefone<input value={telefoneMotorista} onChange={(e) => setTelefoneMotorista(e.target.value)} /></label>
             </div>
-            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}><button type="button" className="btn-secondary" onClick={() => setModalMotoristaAberto(false)}>Cancelar</button><button type="submit" className="btn-primary">{motoristaEditandoId ? "Salvar Alterações" : "Salvar Motorista"}</button></div>
+            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}><button type="button" className="btn-secondary" onClick={() => setModalMotoristaAberto(false)}>Cancelar</button><button type="submit" className="btn-primary">Salvar</button></div>
           </form>
         </div>
       )}
@@ -2904,17 +1953,15 @@ function AppConteudo() {
       {modalSolicitacaoAberto && (
         <div role="dialog" aria-modal="true" style={{ position: "fixed", inset: 0, background: "rgba(13, 27, 42, 0.65)", display: "grid", placeItems: "center", padding: 16, zIndex: 999 }} onClick={() => setModalSolicitacaoAberto(false)}>
           <form className="panel" style={{ width: "100%", maxWidth: 480 }} onSubmit={criarSolicitacaoVinculo} onClick={(e) => e.stopPropagation()}>
-            <div className="dash-card-header"><h2 style={{ margin: 0 }}>{solicitacaoEditandoId ? "Refazer / Atualizar Solicitação" : "Vincular Motorista / Solicitação"}</h2><button type="button" className="btn-secondary" onClick={() => setModalSolicitacaoAberto(false)}>Fechar</button></div>
+            <div className="dash-card-header"><h2 style={{ margin: 0 }}>{solicitacaoEditandoId ? "Atualizar Solicitação" : "Vincular Motorista"}</h2><button type="button" className="btn-secondary" onClick={() => setModalSolicitacaoAberto(false)}>Fechar</button></div>
             <div style={{ display: "grid", gap: 12, marginBottom: 16 }}>
-              <label style={{ display: "grid", gap: 4, fontSize: "0.9rem", fontWeight: 600 }}>Motorista<select value={solMotoristaId} onChange={(e) => setSolMotoristaId(Number(e.target.value))} style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }}>{motoristasEmpresa.map((m) => <option key={m.id} value={m.id}>{m.nome} — CNH {m.modalidadeCnh}</option>)}</select></label>
-              <label style={{ display: "grid", gap: 4, fontSize: "0.9rem", fontWeight: 600 }}>Veículo<select value={solVeiculoId} onChange={(e) => { const vId = Number(e.target.value); setSolVeiculoId(vId); const v = mapaVeiculos[vId]; if (v) setSolKmSaida(String(v.kmAtual || 0)); }} style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }}>{veiculosEmpresa.map((v) => <option key={v.id} value={v.id}>{v.placa} — {v.modelo}</option>)}</select></label>
-              <label style={{ display: "grid", gap: 4, fontSize: "0.9rem", fontWeight: 600 }}>Destino<input type="text" value={solDestino} onChange={(e) => setSolDestino(e.target.value)} style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-                <label style={{ display: "grid", gap: 4, fontSize: "0.9rem", fontWeight: 600 }}>Data de saída<input type="date" value={solDataSaida} onChange={(e) => setSolDataSaida(e.target.value)} style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
-                <label style={{ display: "grid", gap: 4, fontSize: "0.9rem", fontWeight: 600 }}>KM de saída<input type="number" value={solKmSaida} onChange={(e) => setSolKmSaida(e.target.value)} style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
-              </div>
+              <label>Motorista<select value={solMotoristaId} onChange={(e) => setSolMotoristaId(Number(e.target.value))}>{motoristasEmpresa.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}</select></label>
+              <label>Veículo<select value={solVeiculoId} onChange={(e) => setSolVeiculoId(Number(e.target.value))}>{veiculosEmpresa.map((v) => <option key={v.id} value={v.id}>{v.placa} — {v.modelo}</option>)}</select></label>
+              <label>Destino<input value={solDestino} onChange={(e) => setSolDestino(e.target.value)} /></label>
+              <label>Data Saída<input type="date" value={solDataSaida} onChange={(e) => setSolDataSaida(e.target.value)} /></label>
+              <label>KM Saída<input type="number" value={solKmSaida} onChange={(e) => setSolKmSaida(e.target.value)} /></label>
             </div>
-            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}><button type="button" className="btn-secondary" onClick={() => setModalSolicitacaoAberto(false)}>Cancelar</button><button type="submit" className="btn-primary">{solicitacaoEditandoId ? "Salvar Alterações" : "Gerar Solicitação"}</button></div>
+            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}><button type="button" className="btn-secondary" onClick={() => setModalSolicitacaoAberto(false)}>Cancelar</button><button type="submit" className="btn-primary">Salvar</button></div>
           </form>
         </div>
       )}
@@ -2922,14 +1969,14 @@ function AppConteudo() {
       {veiculoParaBaixa && (
         <div role="dialog" aria-modal="true" style={{ position: "fixed", inset: 0, background: "rgba(13, 27, 42, 0.65)", display: "grid", placeItems: "center", padding: 16, zIndex: 999 }} onClick={() => setVeiculoParaBaixa(null)}>
           <form className="panel" style={{ width: "100%", maxWidth: 460 }} onSubmit={confirmarBaixaVeiculo} onClick={(e) => e.stopPropagation()}>
-            <div className="dash-card-header"><h2 style={{ margin: 0, color: "#b91c1c" }}>Excluir / Dar Baixa</h2><button type="button" className="btn-secondary" onClick={() => setVeiculoParaBaixa(null)}>Fechar</button></div>
-            <p className="muted" style={{ marginBottom: 14 }}>Veículo: <strong>{veiculoParaBaixa.placa} — {veiculoParaBaixa.modelo}</strong></p>
+            <div className="dash-card-header"><h2 style={{ margin: 0, color: "#b91c1c" }}>Excluir / Baixa</h2><button type="button" className="btn-secondary" onClick={() => setVeiculoParaBaixa(null)}>Fechar</button></div>
+            <p className="muted">{veiculoParaBaixa.placa} — {veiculoParaBaixa.modelo}</p>
             <div style={{ display: "grid", gap: 12, marginBottom: 16 }}>
-              <label style={{ display: "grid", gap: 4, fontSize: "0.9rem", fontWeight: 600 }}>Motivo<select value={motivoBaixa} onChange={(e) => setMotivoBaixa(e.target.value)} style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }}>{MOTIVOS_BAIXA.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select></label>
-              <label style={{ display: "grid", gap: 4, fontSize: "0.9rem", fontWeight: 600 }}>Data<input type="date" value={dataBaixa} onChange={(e) => setDataBaixa(e.target.value)} style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
-              <label style={{ display: "grid", gap: 4, fontSize: "0.9rem", fontWeight: 600 }}>Observação<input type="text" value={observacaoBaixa} onChange={(e) => setObservacaoBaixa(e.target.value)} style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
+              <label>Motivo<select value={motivoBaixa} onChange={(e) => setMotivoBaixa(e.target.value)}>{MOTIVOS_BAIXA.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}</select></label>
+              <label>Data<input type="date" value={dataBaixa} onChange={(e) => setDataBaixa(e.target.value)} /></label>
+              <label>Observação<input value={observacaoBaixa} onChange={(e) => setObservacaoBaixa(e.target.value)} /></label>
             </div>
-            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}><button type="button" className="btn-secondary" onClick={() => setVeiculoParaBaixa(null)}>Cancelar</button><button type="submit" className="btn-primary" style={{ background: "#b91c1c", borderColor: "#991b1b" }}>Confirmar Exclusão</button></div>
+            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}><button type="button" className="btn-secondary" onClick={() => setVeiculoParaBaixa(null)}>Cancelar</button><button type="submit" className="btn-primary" style={{ background: "#b91c1c", borderColor: "#991b1b" }}>Confirmar</button></div>
           </form>
         </div>
       )}

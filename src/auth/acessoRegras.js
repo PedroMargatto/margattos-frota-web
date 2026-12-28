@@ -16,8 +16,39 @@ export function podeAcessarGestaoSistema(papel) {
   return papel === "SUPER_ADMIN";
 }
 
+export function gerarCodigoEmpresa(empresasExistentes = [], ano = new Date().getFullYear()) {
+  const sufixoAno = String(ano);
+  let maiorSeq = 0;
+
+  for (const emp of empresasExistentes) {
+    const codigo = String(emp?.codigoId ?? emp?.id ?? "").trim();
+    if (codigo.endsWith(sufixoAno) && codigo.length > 4) {
+      const seq = Number(codigo.slice(0, -4));
+      if (!Number.isNaN(seq) && seq > maiorSeq) {
+        maiorSeq = seq;
+      }
+    }
+  }
+
+  const proximoSeq = String(maiorSeq + 1).padStart(2, "0");
+  return `${proximoSeq}${sufixoAno}`;
+}
+
+export function buscarEmpresaPorCodigo(empresas = [], codigoDigitado = "") {
+  const alvo = String(codigoDigitado || "").trim().toUpperCase();
+  if (!alvo) return null;
+
+  return (
+    empresas.find(
+      (emp) =>
+        String(emp?.codigoId || "").trim().toUpperCase() === alvo ||
+        String(emp?.id || "").trim().toUpperCase() === alvo
+    ) || null
+  );
+}
+
 export function validarAcessoEmpresa(empresa) {
-  if (!empresa) return { ok: false, motivo: "Empresa não encontrada." };
+  if (!empresa) return { ok: false, motivo: "Empresa não encontrada para o ID informado." };
   if (empresa.status === "SUSPENSA") {
     return { ok: false, motivo: "Empresa suspensa pelo Gestor do Sistema." };
   }
@@ -31,9 +62,11 @@ export function validarAcessoEmpresa(empresa) {
 }
 
 export async function enviarConviteAcessoEmpresa({ empresa, endpointEmail }) {
-  const token = `CONV-${empresa.id}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+  const codigoId = empresa.codigoId || empresa.id;
+  const token = `CONV-${codigoId}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
   const payload = {
-    empresaId: empresa.id,
+    empresaId: codigoId,
+    codigoId,
     empresaNome: empresa.nome,
     emailDestino: empresa.email,
     nivel: empresa.nivel,
