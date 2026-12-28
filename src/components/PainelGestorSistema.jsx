@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from "react";
 import { gerarCodigoEmpresa, NIVEIS_ACESSO_EMPRESA } from "../auth/acessoRegras";
 
+const CHAVE_STORAGE_BACKUPS = "margattos_frota_backups_v1";
+
 function normalizarListaContatos(empresa, usuarios = [], funcionarios = []) {
   const aliases = new Set(
     [
@@ -76,6 +78,7 @@ export default function PainelGestorSistema({
   onPausarAcessoEmpresa,
   onFazerBackupEmpresa,
   onRestaurarBackupEmpresa,
+  onExcluirBackupEmpresa,
   onImportarBackupJson,
   onExcluirEmpresa,
   onEnviarAcessoEmail,
@@ -100,6 +103,7 @@ export default function PainelGestorSistema({
   const [respTelefone, setRespTelefone] = useState("");
 
   const [empresaBackupModal, setEmpresaBackupModal] = useState(null);
+  const [backupsLocaisOverride, setBackupsLocaisOverride] = useState({});
   const [empresaExcluirModal, setEmpresaExcluirModal] = useState(null);
   const [textoConfirmacaoExclusao, setTextoConfirmacaoExclusao] = useState("");
   const [baixarBackupAntesExcluir, setBaixarBackupAntesExcluir] = useState(true);
@@ -222,19 +226,74 @@ export default function PainelGestorSistema({
     }
   };
 
-  const empresasAtivasCount = empresas.filter((e) => !e.acessoPausado && e.status !== "SUSPENSA").length;
-  const empresasPausadasCount = empresas.filter((e) => Boolean(e.acessoPausado) || e.status === "PAUSADA").length;
-
-  const backupsModal = useMemo(() => {
-    if (!empresaBackupModal) return [];
-    const chaves = [empresaBackupModal.id, empresaBackupModal.codigoId].filter(Boolean).map(String);
+  const obterListaBackupsEmpresa = (emp) => {
+    if (!emp) return [];
+    const chaves = [emp.id, emp.codigoId].filter(Boolean).map(String);
     for (const chave of chaves) {
+      if (Object.prototype.hasOwnProperty.call(backupsLocaisOverride, chave)) {
+        return backupsLocaisOverride[chave];
+      }
       if (Array.isArray(backupsPorEmpresa[chave]) && backupsPorEmpresa[chave].length > 0) {
         return backupsPorEmpresa[chave];
       }
     }
     return [];
-  }, [empresaBackupModal, backupsPorEmpresa]);
+  };
+
+  const excluirSnapshotLocal = (emp, snapIdsParaRemover) => {
+    const idsSet = new Set(snapIdsParaRemover);
+    const chaves = [emp?.id, emp?.codigoId].filter(Boolean).map(String);
+    const chavePrincipal = chaves[0] || "";
+    const baseLista = obterListaBackupsEmpresa(emp);
+    const filtrada = baseLista.filter((snap) => !idsSet.has(snap.id));
+
+    setBackupsLocaisOverride((prev) => {
+      const next = { ...prev };
+      chaves.forEach((k) => {
+        next[k] = filtrada;
+      });
+      return next;
+    });
+
+    try {
+      const raw = window.localStorage.getItem(CHAVE_STORAGE_BACKUPS);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") {
+          chaves.forEach((k) => {
+            if (Array.isArray(parsed[k])) {
+              parsed[k] = parsed[k].filter((snap) => !idsSet.has(snap.id));
+            }
+          });
+          window.localStorage.setItem(CHAVE_STORAGE_BACKUPS, JSON.stringify(parsed));
+        }
+      }
+    } catch {
+      // Ignora falhas de acesso ao localStorage
+    }
+
+    if (onExcluirBackupEmpresa && chavePrincipal) {
+      snapIdsParaRemover.forEach((id) => onExcluirBackupEmpresa(chavePrincipal, id));
+    }
+  };
+
+  const empresasAtivasCount = empresas.filter((e) => !e.acessoPausado && e.status !== "SUSPENSA").length;
+  const empresasPausadasCount = empresas.filter((e) => Boolean(e.acessoPausado) || e.status === "PAUSADA").length;
+
+  const backupsModal = useMemo(() => obterListaBackupsEmpresa(empresaBackupModal), [
+    empresaBackupModal,
+    backupsPorEmpresa,
+    backupsLocaisOverride,
+  ]);
+
+  const manterApenasUltimoBackup = () => {
+    if (!empresaBackupModal || backupsModal.length <= 1) return;
+    const ordenados = [...backupsModal].sort(
+      (a, b) => new Date(b.criadoEm || 0).getTime() - new Date(a.criadoEm || 0).getTime()
+    );
+    const idsAntigos = ordenados.slice(1).map((snap) => snap.id);
+    excluirSnapshotLocal(empresaBackupModal, idsAntigos);
+  };
 
   return (
     <section className="panel" style={{ marginBottom: 18 }}>
@@ -293,7 +352,8 @@ export default function PainelGestorSistema({
                 const contatos = normalizarListaContatos(emp, usuarios, funcionarios);
                 const ehAtiva = String(emp.id) === String(empresaAtivaId);
                 const pausada = Boolean(emp.acessoPausado) || emp.status === "PAUSADA";
-                const qtdBackups = (backupsPorEmpresa[codigoAtual] || backupsPorEmpresa[String(emp.id)] || []).length;
+                const listaBackupsEmp = obterListaBackupsEmpresa(emp);
+                const qtdBackups = listaBackupsEmp.length;
 
                 return (
                   <tr key={codigoAtual || emp.nome}>
@@ -420,7 +480,6 @@ export default function PainelGestorSistema({
                           Enviar Acesso por E-mail
                         </button>
 
-                        {/* Botão Amarelo: Pausar / Reativar Acesso */}
                         <button
                           type="button"
                           onClick={() => onPausarAcessoEmpresa?.(emp.id, !pausada)}
@@ -437,7 +496,6 @@ export default function PainelGestorSistema({
                           {pausada ? "Reativar Acesso" : "Pausar Acesso"}
                         </button>
 
-                        {/* Botão Preto: Fazer Backup */}
                         <button
                           type="button"
                           onClick={() => {
@@ -457,7 +515,6 @@ export default function PainelGestorSistema({
                           Fazer Backup{qtdBackups > 0 ? ` (${qtdBackups})` : ""}
                         </button>
 
-                        {/* Botão Vermelho: Excluir Empresa */}
                         <button
                           type="button"
                           onClick={() => abrirModalExclusao(emp)}
@@ -618,7 +675,7 @@ export default function PainelGestorSistema({
         >
           <div
             className="panel"
-            style={{ maxWidth: 620, width: "100%" }}
+            style={{ maxWidth: 660, width: "100%" }}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="dash-card-header">
@@ -645,6 +702,23 @@ export default function PainelGestorSistema({
                 Importar / Restaurar .json
                 <input type="file" accept="application/json,.json" onChange={lidarComArquivoJson} style={{ display: "none" }} />
               </label>
+              {backupsModal.length > 1 && (
+                <button
+                  type="button"
+                  onClick={manterApenasUltimoBackup}
+                  style={{
+                    background: "#dc2626",
+                    color: "#ffffff",
+                    border: "1px solid #991b1b",
+                    borderRadius: 8,
+                    padding: "8px 12px",
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  }}
+                >
+                  Manter só o último
+                </button>
+              )}
             </div>
 
             <div className="table-wrap">
@@ -671,16 +745,33 @@ export default function PainelGestorSistema({
                         <td>{snap.resumo?.veiculos ?? 0}</td>
                         <td>{snap.resumo?.lancamentos ?? 0}</td>
                         <td>
-                          <button
-                            type="button"
-                            className="btn-secondary"
-                            onClick={() => {
-                              onRestaurarBackupEmpresa?.(snap);
-                              setEmpresaBackupModal(null);
-                            }}
-                          >
-                            Restaurar
-                          </button>
+                          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                            <button
+                              type="button"
+                              className="btn-secondary"
+                              onClick={() => {
+                                onRestaurarBackupEmpresa?.(snap);
+                                setEmpresaBackupModal(null);
+                              }}
+                            >
+                              Restaurar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => excluirSnapshotLocal(empresaBackupModal, [snap.id])}
+                              style={{
+                                background: "#dc2626",
+                                color: "#ffffff",
+                                border: "1px solid #991b1b",
+                                borderRadius: 8,
+                                padding: "6px 10px",
+                                fontWeight: 600,
+                                cursor: "pointer",
+                              }}
+                            >
+                              Excluir
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))
