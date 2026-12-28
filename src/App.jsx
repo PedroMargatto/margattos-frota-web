@@ -95,9 +95,9 @@ const MOTORISTAS_INICIAIS = [
 ];
 
 const USUARIOS_INICIAIS = [
-  { id: 1, empresaId: "012026", nome: "Pedro Margatto", email: "diretor@margatto.com.br", perfil: "diretor", ativo: true },
-  { id: 2, empresaId: "012026", nome: "Coordenação Operacional", email: "gerente@margatto.com.br", perfil: "gerente", ativo: true },
-  { id: 3, empresaId: "012026", nome: "Operador de Pátio", email: "executor@margatto.com.br", perfil: "executor", ativo: true },
+  { id: 1, empresaId: "012026", nome: "Pedro Margatto", email: "diretor@margatto.com.br", telefone: "(34) 99900-1000", perfil: "diretor", ativo: true },
+  { id: 2, empresaId: "012026", nome: "Coordenação Operacional", email: "gerente@margatto.com.br", telefone: "(34) 99900-2000", perfil: "gerente", ativo: true },
+  { id: 3, empresaId: "012026", nome: "Operador de Pátio", email: "executor@margatto.com.br", telefone: "(34) 99900-3000", perfil: "executor", ativo: true },
 ];
 
 const ACOES_OPERACAO = [
@@ -182,11 +182,24 @@ function normalizarEmpresasSaas(lista) {
     const nivelInferido =
       Number(emp.nivel) ||
       (emp.planoCodigo === "NIVEL_1" ? 1 : emp.planoCodigo === "NIVEL_2" ? 2 : 3);
+    const idsAnteriores = Array.from(
+      new Set(
+        [
+          ...(Array.isArray(emp.idsAnteriores) ? emp.idsAnteriores : []),
+          emp.id && String(emp.id) !== codigoId ? String(emp.id) : null,
+        ].filter(Boolean)
+      )
+    );
     return {
       ...emp,
       id: codigoId,
       codigoId,
+      idsAnteriores,
       email: emp.email || "diretor@margatto.com.br",
+      responsavelNome: emp.responsavelNome || "",
+      cargoResponsavel: emp.cargoResponsavel || "Diretor",
+      telefone: emp.telefone || "",
+      responsaveis: Array.isArray(emp.responsaveis) ? emp.responsaveis : [],
       nivel: [1, 2, 3].includes(nivelInferido) ? nivelInferido : 3,
       nivelAtivo: emp.nivelAtivo !== undefined ? Boolean(emp.nivelAtivo) : emp.status !== "SUSPENSA",
       convite: emp.convite || null,
@@ -325,6 +338,7 @@ function AppConteudo() {
   const [usuarioEditandoId, setUsuarioEditandoId] = useState(null);
   const [novoUsuarioNome, setNovoUsuarioNome] = useState("");
   const [novoUsuarioEmail, setNovoUsuarioEmail] = useState("");
+  const [novoUsuarioTelefone, setNovoUsuarioTelefone] = useState("");
   const [novoUsuarioPerfil, setNovoUsuarioPerfil] = useState("executor");
 
   const [modalCadastroVeiculoAberto, setModalCadastroVeiculoAberto] = useState(false);
@@ -513,8 +527,12 @@ function AppConteudo() {
       empresasDisponiveis.find((e) => String(e.id) === String(empresaEfetivaId)) || {
         id: empresaEfetivaId,
         codigoId: empresaEfetivaId,
+        idsAnteriores: [],
         nome: `Empresa ${empresaEfetivaId}`,
         email: "diretor@margatto.com.br",
+        responsavelNome: "",
+        telefone: "",
+        responsaveis: [],
         nivel: 1,
         nivelAtivo: true,
         planoCodigo: "NIVEL_1",
@@ -522,6 +540,16 @@ function AppConteudo() {
       },
     [empresasDisponiveis, empresaEfetivaId]
   );
+
+  const aliasesEmpresaAtual = useMemo(() => {
+    const set = new Set([
+      String(empresaAtual.id),
+      String(empresaAtual.codigoId || ""),
+      ...(Array.isArray(empresaAtual.idsAnteriores) ? empresaAtual.idsAnteriores.map(String) : []),
+    ]);
+    set.delete("");
+    return set;
+  }, [empresaAtual]);
 
   const planoEmpresaAtual = useMemo(
     () => NIVEIS_ACESSO_EMPRESA[empresaAtual.nivel] || PLANOS_EMPRESA[empresaAtual.planoCodigo] || PLANOS_EMPRESA.NIVEL_1,
@@ -544,8 +572,8 @@ function AppConteudo() {
   );
 
   const veiculosEmpresa = useMemo(
-    () => frotaBase.veiculos.filter((v) => String(v.empresaId) === String(empresaEfetivaId)),
-    [frotaBase.veiculos, empresaEfetivaId]
+    () => frotaBase.veiculos.filter((v) => aliasesEmpresaAtual.has(String(v.empresaId))),
+    [frotaBase.veiculos, aliasesEmpresaAtual]
   );
 
   const veiculosConsultaFiltrados = useMemo(() => {
@@ -560,8 +588,8 @@ function AppConteudo() {
   }, [veiculosEmpresa, buscaVeiculoConsulta]);
 
   const motoristasEmpresa = useMemo(
-    () => (frotaBase.motoristas || []).filter((m) => String(m.empresaId) === String(empresaEfetivaId)),
-    [frotaBase.motoristas, empresaEfetivaId]
+    () => (frotaBase.motoristas || []).filter((m) => aliasesEmpresaAtual.has(String(m.empresaId))),
+    [frotaBase.motoristas, aliasesEmpresaAtual]
   );
 
   const motoristasConsultaFiltrados = useMemo(() => {
@@ -577,13 +605,13 @@ function AppConteudo() {
   }, [motoristasEmpresa, buscaMotoristaConsulta]);
 
   const solicitacoesEmpresa = useMemo(
-    () => (frotaBase.solicitacoesViagem || []).filter((s) => String(s.empresaId) === String(empresaEfetivaId)),
-    [frotaBase.solicitacoesViagem, empresaEfetivaId]
+    () => (frotaBase.solicitacoesViagem || []).filter((s) => aliasesEmpresaAtual.has(String(s.empresaId))),
+    [frotaBase.solicitacoesViagem, aliasesEmpresaAtual]
   );
 
   const baixasEmpresa = useMemo(
-    () => (frotaBase.baixasVeiculos || []).filter((b) => String(b.empresaId) === String(empresaEfetivaId)),
-    [frotaBase.baixasVeiculos, empresaEfetivaId]
+    () => (frotaBase.baixasVeiculos || []).filter((b) => aliasesEmpresaAtual.has(String(b.empresaId))),
+    [frotaBase.baixasVeiculos, aliasesEmpresaAtual]
   );
 
   const mapaVeiculos = useMemo(() => {
@@ -653,31 +681,31 @@ function AppConteudo() {
   const limparMarcacaoVeiculos = () => setVeiculosMarcadosIds([]);
 
   const filtrarPorVeiculo = (lista) => {
-    const daEmpresa = lista.filter((item) => String(item.empresaId) === String(empresaEfetivaId));
+    const daEmpresa = lista.filter((item) => aliasesEmpresaAtual.has(String(item.empresaId)));
     if (!veiculoSelecionadoId) return daEmpresa;
     return daEmpresa.filter((item) => Number(item.veiculoId) === Number(veiculoSelecionadoId));
   };
 
-  const abastecimentosFiltrados = useMemo(() => filtrarPorVeiculo(frotaBase.abastecimentos), [frotaBase.abastecimentos, empresaEfetivaId, veiculoSelecionadoId]);
-  const trocasOleoFiltradas = useMemo(() => filtrarPorVeiculo(frotaBase.trocasOleo || []), [frotaBase.trocasOleo, empresaEfetivaId, veiculoSelecionadoId]);
-  const manutencoesFiltradas = useMemo(() => filtrarPorVeiculo(frotaBase.manutencoes), [frotaBase.manutencoes, empresaEfetivaId, veiculoSelecionadoId]);
-  const pneusFiltrados = useMemo(() => filtrarPorVeiculo(frotaBase.pneus || []), [frotaBase.pneus, empresaEfetivaId, veiculoSelecionadoId]);
-  const bateriasFiltradas = useMemo(() => filtrarPorVeiculo(frotaBase.baterias || []), [frotaBase.baterias, empresaEfetivaId, veiculoSelecionadoId]);
-  const encargosFiltrados = useMemo(() => filtrarPorVeiculo(frotaBase.encargosVeiculo || []), [frotaBase.encargosVeiculo, empresaEfetivaId, veiculoSelecionadoId]);
-  const depreciacoesFiltradas = useMemo(() => filtrarPorVeiculo(frotaBase.depreciacoes || []), [frotaBase.depreciacoes, empresaEfetivaId, veiculoSelecionadoId]);
-  const multasFiltradas = useMemo(() => filtrarPorVeiculo(frotaBase.multas || []), [frotaBase.multas, empresaEfetivaId, veiculoSelecionadoId]);
-  const usuariosEmpresa = useMemo(() => usuarios.filter((u) => String(u.empresaId) === String(empresaEfetivaId)), [usuarios, empresaEfetivaId]);
+  const abastecimentosFiltrados = useMemo(() => filtrarPorVeiculo(frotaBase.abastecimentos), [frotaBase.abastecimentos, aliasesEmpresaAtual, veiculoSelecionadoId]);
+  const trocasOleoFiltradas = useMemo(() => filtrarPorVeiculo(frotaBase.trocasOleo || []), [frotaBase.trocasOleo, aliasesEmpresaAtual, veiculoSelecionadoId]);
+  const manutencoesFiltradas = useMemo(() => filtrarPorVeiculo(frotaBase.manutencoes), [frotaBase.manutencoes, aliasesEmpresaAtual, veiculoSelecionadoId]);
+  const pneusFiltrados = useMemo(() => filtrarPorVeiculo(frotaBase.pneus || []), [frotaBase.pneus, aliasesEmpresaAtual, veiculoSelecionadoId]);
+  const bateriasFiltradas = useMemo(() => filtrarPorVeiculo(frotaBase.baterias || []), [frotaBase.baterias, aliasesEmpresaAtual, veiculoSelecionadoId]);
+  const encargosFiltrados = useMemo(() => filtrarPorVeiculo(frotaBase.encargosVeiculo || []), [frotaBase.encargosVeiculo, aliasesEmpresaAtual, veiculoSelecionadoId]);
+  const depreciacoesFiltradas = useMemo(() => filtrarPorVeiculo(frotaBase.depreciacoes || []), [frotaBase.depreciacoes, aliasesEmpresaAtual, veiculoSelecionadoId]);
+  const multasFiltradas = useMemo(() => filtrarPorVeiculo(frotaBase.multas || []), [frotaBase.multas, aliasesEmpresaAtual, veiculoSelecionadoId]);
+  const usuariosEmpresa = useMemo(() => usuarios.filter((u) => aliasesEmpresaAtual.has(String(u.empresaId))), [usuarios, aliasesEmpresaAtual]);
 
   const alertasOleoEmpresa = useMemo(() => {
     return (frotaBase.trocasOleo || [])
-      .filter((t) => String(t.empresaId) === String(empresaEfetivaId))
+      .filter((t) => aliasesEmpresaAtual.has(String(t.empresaId)))
       .map((t) => {
         const v = mapaVeiculos[Number(t.veiculoId)];
         const alerta = avaliarAlertaOleo(t, v?.kmAtual);
         return { ...t, placa: v?.placa || `#${t.veiculoId}`, ...alerta };
       })
       .filter((item) => item.nivel !== "OK");
-  }, [frotaBase.trocasOleo, empresaEfetivaId, mapaVeiculos]);
+  }, [frotaBase.trocasOleo, aliasesEmpresaAtual, mapaVeiculos]);
 
   const solicitarAcessoSistema = (moduloInicial = "veiculos", abaInicial = "operacao") => {
     setDestinoPosLogin({ modulo: moduloInicial, aba: abaInicial });
@@ -766,6 +794,7 @@ function AppConteudo() {
       ...novaEmpresa,
       id: codigoId,
       codigoId,
+      idsAnteriores: Array.isArray(novaEmpresa.idsAnteriores) ? novaEmpresa.idsAnteriores : [],
       nivel,
       planoCodigo,
       limiteVeiculos: NIVEIS_ACESSO_EMPRESA[nivel].limiteVeiculos,
@@ -782,6 +811,24 @@ function AppConteudo() {
     notificar(`Empresa "${registro.nome}" cadastrada com ID ${codigoId}. Ligue o nível para enviar o acesso.`);
   };
 
+  const handleAdicionarResponsavelEmpresa = (idEmp, novoResponsavel) => {
+    if (!isSuperAdmin) return;
+    setSaasState((prev) => ({
+      ...prev,
+      empresas: normalizarEmpresasSaas(prev.empresas).map((emp) => {
+        if (String(emp.id) !== String(idEmp)) return emp;
+        const atuais = Array.isArray(emp.responsaveis) ? emp.responsaveis : [];
+        return {
+          ...emp,
+          responsavelNome: emp.responsavelNome || novoResponsavel.nome,
+          telefone: emp.telefone || novoResponsavel.telefone,
+          responsaveis: [novoResponsavel, ...atuais],
+        };
+      }),
+    }));
+    notificar(`Responsável ${novoResponsavel.nome} adicionado à empresa ${idEmp}.`);
+  };
+
   const handleMigrarCodigoEmpresa = (idAntigo) => {
     if (!isSuperAdmin) return;
     const empresasAtuais = normalizarEmpresasSaas(saasState.empresas);
@@ -789,10 +836,16 @@ function AppConteudo() {
     if (!alvo) return;
 
     const novoCodigo = gerarCodigoEmpresa(empresasAtuais);
+    const idsAnteriores = Array.from(
+      new Set([...(Array.isArray(alvo.idsAnteriores) ? alvo.idsAnteriores : []), String(idAntigo)])
+    );
+
     setSaasState((prev) => ({
       ...prev,
       empresas: normalizarEmpresasSaas(prev.empresas).map((emp) =>
-        String(emp.id) === String(idAntigo) ? { ...emp, id: novoCodigo, codigoId: novoCodigo } : emp
+        String(emp.id) === String(idAntigo)
+          ? { ...emp, id: novoCodigo, codigoId: novoCodigo, idsAnteriores }
+          : emp
       ),
       funcionarios: (prev.funcionarios || []).map((f) =>
         String(f.empresaId) === String(idAntigo) ? { ...f, empresaId: novoCodigo } : f
@@ -820,7 +873,7 @@ function AppConteudo() {
     }));
     setUsuarios((prev) => migrarLista(prev));
     if (String(empresaId) === String(idAntigo)) setEmpresaId(novoCodigo);
-    notificar(`Empresa "${alvo.nome}" migrada para o ID ${novoCodigo}.`);
+    notificar(`Empresa "${alvo.nome}" migrada para o ID ${novoCodigo} (histórico preservado).`);
   };
 
   const handleLigarNivelEmpresaSistema = (idEmp, novoNivel, nivelAtivo) => {
@@ -890,7 +943,7 @@ function AppConteudo() {
     setSaasState((prev) => ({
       ...prev,
       funcionarios: (prev.funcionarios || []).map((f) =>
-        Number(f.id) === Number(funcId) && String(f.empresaId) === String(empresaEfetivaId)
+        Number(f.id) === Number(funcId) && aliasesEmpresaAtual.has(String(f.empresaId))
           ? { ...f, ativo: f.ativo === false ? true : false }
           : f
       ),
@@ -902,6 +955,7 @@ function AppConteudo() {
     setUsuarioEditandoId(null);
     setNovoUsuarioNome("");
     setNovoUsuarioEmail("");
+    setNovoUsuarioTelefone("");
     setNovoUsuarioPerfil("executor");
     setModalUsuarioAberto(true);
   };
@@ -911,6 +965,7 @@ function AppConteudo() {
     setUsuarioEditandoId(u.id);
     setNovoUsuarioNome(u.nome || "");
     setNovoUsuarioEmail(u.email || "");
+    setNovoUsuarioTelefone(u.telefone || "");
     setNovoUsuarioPerfil(u.perfil || "executor");
     setModalUsuarioAberto(true);
   };
@@ -935,7 +990,7 @@ function AppConteudo() {
       setUsuarios((prev) =>
         prev.map((u) =>
           Number(u.id) === Number(usuarioEditandoId)
-            ? { ...u, nome: novoUsuarioNome.trim(), email: novoUsuarioEmail.trim(), perfil: novoUsuarioPerfil }
+            ? { ...u, nome: novoUsuarioNome.trim(), email: novoUsuarioEmail.trim(), telefone: novoUsuarioTelefone.trim(), perfil: novoUsuarioPerfil }
             : u
         )
       );
@@ -943,14 +998,22 @@ function AppConteudo() {
       setUsuarioEditandoId(null);
       return notificar(`Usuário ${novoUsuarioNome.trim()} atualizado.`);
     }
-    const novo = { id: Date.now(), empresaId: empresaEfetivaId, nome: novoUsuarioNome.trim(), email: novoUsuarioEmail.trim(), perfil: novoUsuarioPerfil, ativo: true };
+    const novo = {
+      id: Date.now(),
+      empresaId: empresaEfetivaId,
+      nome: novoUsuarioNome.trim(),
+      email: novoUsuarioEmail.trim(),
+      telefone: novoUsuarioTelefone.trim(),
+      perfil: novoUsuarioPerfil,
+      ativo: true,
+    };
     setUsuarios((prev) => [novo, ...prev]);
     setModalUsuarioAberto(false);
     notificar(`Usuário ${novo.nome} (${labelPerfil(novo.perfil)}) cadastrado.`);
   };
 
   const abrirCadastroVeiculo = () => {
-    const checagem = validarCadastroVeiculoDaEmpresa({ empresa: empresaAtual, veiculos: frotaBase.veiculos, empresaId: empresaEfetivaId });
+    const checagem = validarCadastroVeiculoDaEmpresa({ empresa: empresaAtual, veiculos: veiculosEmpresa, empresaId: empresaEfetivaId });
     if (!checagem.permitido) return notificar(checagem.motivo);
     setVeiculoEditandoId(null);
     setNovaPlaca("");
@@ -988,7 +1051,7 @@ function AppConteudo() {
       setVeiculoEditandoId(null);
       return notificar(`Veículo ${placaLimpa} atualizado.`);
     }
-    const checagem = validarCadastroVeiculoDaEmpresa({ empresa: empresaAtual, veiculos: frotaBase.veiculos, empresaId: empresaEfetivaId });
+    const checagem = validarCadastroVeiculoDaEmpresa({ empresa: empresaAtual, veiculos: veiculosEmpresa, empresaId: empresaEfetivaId });
     if (!checagem.permitido) return notificar(checagem.motivo);
 
     const novo = { id: Date.now(), empresaId: empresaEfetivaId, placa: placaLimpa, modelo: novoModelo.trim(), status: novoStatus, kmAtual: Number(novoKmAtual || 0), revisaoPendente: Boolean(novaRevisaoPendente) };
@@ -1220,7 +1283,7 @@ function AppConteudo() {
         setFrotaBase((prev) => ({ ...prev, veiculos: restantes, baixasVeiculos: [registroBaixa, ...(prev.baixasVeiculos || [])] }));
         setVeiculosMarcadosIds((prev) => prev.filter((id) => Number(id) !== idAlvo));
         if (Number(veiculoSelecionadoId) === idAlvo) {
-          const proximo = restantes.find((v) => String(v.empresaId) === String(empresaEfetivaId));
+          const proximo = restantes.find((v) => aliasesEmpresaAtual.has(String(v.empresaId)));
           setVeiculoSelecionadoId(proximo ? proximo.id : null);
           setVeiculoIdLancamento(proximo ? proximo.id : null);
         }
@@ -1844,10 +1907,20 @@ function AppConteudo() {
         {abaAtiva === "saas" && isSuperAdmin && (
           <PainelGestorSistema
             empresas={empresasDisponiveis}
+            usuarios={usuarios}
+            funcionarios={saasState.funcionarios || []}
+            empresaAtivaId={empresaEfetivaId}
             onCadastrarEmpresa={handleCadastrarEmpresaSistema}
             onLigarNivelEmpresa={handleLigarNivelEmpresaSistema}
             onEnviarAcessoEmail={handleEnviarAcessoEmailSistema}
             onMigrarCodigoEmpresa={handleMigrarCodigoEmpresa}
+            onAdicionarResponsavelEmpresa={handleAdicionarResponsavelEmpresa}
+            onAcessarEmpresa={(emp) => {
+              setEmpresaId(String(emp.id));
+              setVeiculoSelecionadoId(null);
+              setAbaAtiva("operacao");
+              notificar(`Acessando empresa ${emp.nome} (ID ${emp.codigoId || emp.id}).`);
+            }}
           />
         )}
         {abaAtiva === "equipe" && podeEquipe && (
@@ -1897,7 +1970,7 @@ function AppConteudo() {
             <p className="muted" style={{ marginBottom: 18 }}>{confirmacaoExclusao.descricao}</p>
             <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
               <button type="button" className="btn-secondary" onClick={() => setConfirmacaoExclusao(null)}>Não, manter</button>
-              <button type="button" className="btn-primary" style={{ background: "#b91c1c", borderColor: "#991b1b" }} onClick={executarConfirmacaoExclusao}>Sim, excluir</button>
+              <button type="button" className="btn-primary" style={{ background: "#b91c1c", borderColor: "#991b1c" }} onClick={executarConfirmacaoExclusao}>Sim, excluir</button>
             </div>
           </div>
         </div>
@@ -1910,6 +1983,7 @@ function AppConteudo() {
             <div style={{ display: "grid", gap: 12, marginBottom: 16 }}>
               <label>Nome<input value={novoUsuarioNome} onChange={(e) => setNovoUsuarioNome(e.target.value)} /></label>
               <label>E-mail<input type="email" value={novoUsuarioEmail} onChange={(e) => setNovoUsuarioEmail(e.target.value)} /></label>
+              <label>Telefone<input type="tel" value={novoUsuarioTelefone} onChange={(e) => setNovoUsuarioTelefone(e.target.value)} /></label>
               <label>Perfil<select value={novoUsuarioPerfil} onChange={(e) => setNovoUsuarioPerfil(e.target.value)}>{PERFIS_USUARIO.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select></label>
             </div>
             <div className="table-wrap" style={{ marginBottom: 14 }}><table><thead><tr><th>Usuário</th><th>Perfil</th><th>Ações</th></tr></thead><tbody>{usuariosEmpresa.map((u) => <tr key={u.id}><td>{u.nome}</td><td>{labelPerfil(u.perfil)}</td><td><div style={{ display: "flex", gap: 6 }}><button type="button" className="btn-secondary" onClick={() => abrirEditarUsuario(u)}>✏️</button><button type="button" className="btn-secondary" onClick={() => excluirUsuario(u)}>🗑️</button></div></td></tr>)}</tbody></table></div>
@@ -1976,7 +2050,7 @@ function AppConteudo() {
               <label>Data<input type="date" value={dataBaixa} onChange={(e) => setDataBaixa(e.target.value)} /></label>
               <label>Observação<input value={observacaoBaixa} onChange={(e) => setObservacaoBaixa(e.target.value)} /></label>
             </div>
-            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}><button type="button" className="btn-secondary" onClick={() => setVeiculoParaBaixa(null)}>Cancelar</button><button type="submit" className="btn-primary" style={{ background: "#b91c1c", borderColor: "#991b1b" }}>Confirmar</button></div>
+            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}><button type="button" className="btn-secondary" onClick={() => setVeiculoParaBaixa(null)}>Cancelar</button><button type="submit" className="btn-primary" style={{ background: "#b91c1c", borderColor: "#991b1c" }}>Confirmar</button></div>
           </form>
         </div>
       )}
