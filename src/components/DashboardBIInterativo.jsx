@@ -1,5 +1,29 @@
 import React, { useMemo, useState } from "react";
 
+function normalizarData(valor) {
+  if (!valor) return null;
+  const texto = String(valor).trim();
+  const matchIso = texto.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (matchIso) {
+    return {
+      iso: `${matchIso[1]}-${matchIso[2]}-${matchIso[3]}`,
+      ano: matchIso[1],
+      mes: matchIso[2],
+      dia: matchIso[3],
+    };
+  }
+  const matchBr = texto.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+  if (matchBr) {
+    return {
+      iso: `${matchBr[3]}-${matchBr[2]}-${matchBr[1]}`,
+      ano: matchBr[3],
+      mes: matchBr[2],
+      dia: matchBr[1],
+    };
+  }
+  return null;
+}
+
 function formatarMoeda(valor, moeda = "BRL", taxaEur = 0.16) {
   const num = Number(valor || 0);
   if (moeda === "EUR") {
@@ -8,30 +32,20 @@ function formatarMoeda(valor, moeda = "BRL", taxaEur = 0.16) {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(num);
 }
 
-function extrairAnoMesDia(dataStr) {
-  if (!dataStr || typeof dataStr !== "string") return { ano: "", mes: "", dia: "" };
-  const partes = dataStr.slice(0, 10).split("-");
-  return {
-    ano: partes[0] || "",
-    mes: partes[1] || "",
-    dia: partes[2] || "",
-  };
-}
-
 export default function DashboardBIInterativo({
   dadosFrota,
-  empresaId,
-  empresaNome,
+  empresaId = 10,
+  empresaNome = "Margatto's Transportes (#10)",
   moeda = "BRL",
   taxaEur = 0.16,
-  veiculoSelecionadoId,
+  veiculoSelecionadoId = null,
   onSelecionarVeiculo,
   onVoltarOperacao,
 }) {
-  const [anoFiltro, setAnoFiltro] = useState("TODOS");
-  const [mesFiltro, setMesFiltro] = useState("TODOS");
-  const [diaFiltro, setDiaFiltro] = useState("TODOS");
-  const [motoristaFiltro, setMotoristaFiltro] = useState("TODOS");
+  const [dataRef, setDataRef] = useState("");
+  const [modoData, setModoData] = useState("dia"); // "dia" | "mes" | "ano"
+  const [placaFiltro, setPlacaFiltro] = useState("Tudo");
+  const [motoristaFiltro, setMotoristaFiltro] = useState("Tudo");
 
   const veiculos = useMemo(
     () => (dadosFrota?.veiculos || []).filter((v) => Number(v.empresaId) === Number(empresaId)),
@@ -43,435 +57,466 @@ export default function DashboardBIInterativo({
     [dadosFrota, empresaId]
   );
 
-  const solicitacoesBase = useMemo(
-    () => (dadosFrota?.solicitacoesViagem || []).filter((s) => Number(s.empresaId) === Number(empresaId)),
-    [dadosFrota, empresaId]
-  );
+  const mapaVeiculos = useMemo(() => {
+    const mapa = {};
+    veiculos.forEach((v) => {
+      mapa[Number(v.id)] = v;
+    });
+    return mapa;
+  }, [veiculos]);
 
-  const eventosCustos = useMemo(() => {
+  const mapaMotoristas = useMemo(() => {
+    const mapa = {};
+    motoristas.forEach((m) => {
+      mapa[Number(m.id)] = m;
+    });
+    return mapa;
+  }, [motoristas]);
+
+  const placaAtiva = useMemo(() => {
+    if (placaFiltro !== "Tudo") return placaFiltro;
+    if (veiculoSelecionadoId && mapaVeiculos[Number(veiculoSelecionadoId)]) {
+      return mapaVeiculos[Number(veiculoSelecionadoId)].placa;
+    }
+    return "Tudo";
+  }, [placaFiltro, veiculoSelecionadoId, mapaVeiculos]);
+
+  const eventos = useMemo(() => {
     const lista = [];
-    const pushItem = (categoria, item, valorKey = "valorTotal") => {
-      const { ano, mes, dia } = extrairAnoMesDia(item.data || item.vencimento);
+
+    const pushEvento = (categoria, registro, campoData, valor) => {
+      if (Number(registro.empresaId) !== Number(empresaId)) return;
+      const v = mapaVeiculos[Number(registro.veiculoId)];
+      const dt = normalizarData(registro[campoData]);
       lista.push({
-        id: `${categoria}-${item.id}`,
+        id: `${categoria}-${registro.id}`,
         categoria,
-        veiculoId: Number(item.veiculoId),
-        motoristaId: item.motoristaId ? Number(item.motoristaId) : null,
-        data: item.data || item.vencimento || "",
-        ano,
-        mes,
-        dia,
-        valor: Number(item[valorKey] || 0),
+        veiculoId: Number(registro.veiculoId),
+        placa: v?.placa || `VEIC-${registro.veiculoId}`,
+        modelo: v?.modelo || "",
+        motoristaId: registro.motoristaId ? Number(registro.motoristaId) : null,
+        motoristaNome: registro.motoristaId
+          ? mapaMotoristas[Number(registro.motoristaId)]?.nome || `Motorista #${registro.motoristaId}`
+          : "Sem vínculo",
+        dataIso: dt?.iso || "",
+        ano: dt?.ano || "",
+        mes: dt?.mes || "",
+        dia: dt?.dia || "",
+        valor: Number(valor || 0),
       });
     };
 
-    (dadosFrota?.abastecimentos || [])
-      .filter((i) => Number(i.empresaId) === Number(empresaId))
-      .forEach((i) => pushItem("Combustível", i));
-
-    (dadosFrota?.manutencoes || [])
-      .filter((i) => Number(i.empresaId) === Number(empresaId))
-      .forEach((i) => pushItem("Manutenção", i));
-
-    (dadosFrota?.pneus || [])
-      .filter((i) => Number(i.empresaId) === Number(empresaId))
-      .forEach((i) => pushItem("Pneus", i));
-
-    (dadosFrota?.baterias || [])
-      .filter((i) => Number(i.empresaId) === Number(empresaId))
-      .forEach((i) => pushItem("Baterias", i));
-
-    (dadosFrota?.encargosVeiculo || [])
-      .filter((i) => Number(i.empresaId) === Number(empresaId))
-      .forEach((i) => pushItem(i.tipo || "Encargos", i));
+    (dadosFrota?.abastecimentos || []).forEach((r) => pushEvento("combustivel", r, "data", r.valorTotal));
+    (dadosFrota?.trocasOleo || []).forEach((r) => pushEvento("manutencao", r, "dataTroca", r.valorTotal));
+    (dadosFrota?.manutencoes || []).forEach((r) => pushEvento("manutencao", r, "data", r.valorTotal));
+    (dadosFrota?.pneus || []).forEach((r) => pushEvento("manutencao", r, "data", r.valorTotal));
+    (dadosFrota?.baterias || []).forEach((r) => pushEvento("manutencao", r, "data", r.valorTotal));
+    (dadosFrota?.encargosVeiculo || []).forEach((r) => pushEvento("manutencao", r, "data", r.valorTotal));
+    (dadosFrota?.multas || []).forEach((r) => pushEvento("manutencao", r, "data", r.valorTotal));
 
     return lista;
-  }, [dadosFrota, empresaId]);
+  }, [dadosFrota, empresaId, mapaVeiculos, mapaMotoristas]);
 
-  const opcoesPeriodo = useMemo(() => {
-    const anos = new Set();
-    const meses = new Set();
-    const dias = new Set();
-    eventosCustos.forEach((e) => {
-      if (e.ano) anos.add(e.ano);
-      if (e.mes) meses.add(e.mes);
-      if (e.dia) dias.add(e.dia);
-    });
-    solicitacoesBase.forEach((s) => {
-      const p = extrairAnoMesDia(s.dataSaida || s.dataDevolucao);
-      if (p.ano) anos.add(p.ano);
-      if (p.mes) meses.add(p.mes);
-      if (p.dia) dias.add(p.dia);
-    });
-    return {
-      anos: Array.from(anos).sort(),
-      meses: Array.from(meses).sort(),
-      dias: Array.from(dias).sort(),
-    };
-  }, [eventosCustos, solicitacoesBase]);
+  const dataPartes = useMemo(() => normalizarData(dataRef), [dataRef]);
 
-  const placaAtiva = veiculoSelecionadoId ? Number(veiculoSelecionadoId) : null;
-
-  const custosFiltrados = useMemo(() => {
-    return eventosCustos.filter((e) => {
-      if (anoFiltro !== "TODOS" && e.ano !== anoFiltro) return false;
-      if (mesFiltro !== "TODOS" && e.mes !== mesFiltro) return false;
-      if (diaFiltro !== "TODOS" && e.dia !== diaFiltro) return false;
-      if (placaAtiva && e.veiculoId !== placaAtiva) return false;
-      if (motoristaFiltro !== "TODOS" && e.motoristaId !== Number(motoristaFiltro)) return false;
+  const eventosFiltrados = useMemo(() => {
+    return eventos.filter((ev) => {
+      if (placaAtiva !== "Tudo" && ev.placa !== placaAtiva) return false;
+      if (motoristaFiltro !== "Tudo" && ev.motoristaNome !== motoristaFiltro) return false;
+      if (dataPartes) {
+        if (modoData === "dia" && ev.dataIso !== dataPartes.iso) return false;
+        if (modoData === "mes" && `${ev.ano}-${ev.mes}` !== `${dataPartes.ano}-${dataPartes.mes}`) return false;
+        if (modoData === "ano" && ev.ano !== dataPartes.ano) return false;
+      }
       return true;
     });
-  }, [eventosCustos, anoFiltro, mesFiltro, diaFiltro, placaAtiva, motoristaFiltro]);
+  }, [eventos, placaAtiva, motoristaFiltro, dataPartes, modoData]);
 
   const viagensFiltradas = useMemo(() => {
-    return solicitacoesBase.filter((s) => {
-      const p = extrairAnoMesDia(s.dataSaida || s.dataDevolucao);
-      if (anoFiltro !== "TODOS" && p.ano !== anoFiltro) return false;
-      if (mesFiltro !== "TODOS" && p.mes !== mesFiltro) return false;
-      if (diaFiltro !== "TODOS" && p.dia !== diaFiltro) return false;
-      if (placaAtiva && Number(s.veiculoId) !== placaAtiva) return false;
-      if (motoristaFiltro !== "TODOS" && Number(s.motoristaId) !== Number(motoristaFiltro)) return false;
+    return (dadosFrota?.solicitacoesViagem || []).filter((s) => {
+      if (Number(s.empresaId) !== Number(empresaId)) return false;
+      const v = mapaVeiculos[Number(s.veiculoId)];
+      if (placaAtiva !== "Tudo" && v?.placa !== placaAtiva) return false;
+      const m = mapaMotoristas[Number(s.motoristaId)];
+      if (motoristaFiltro !== "Tudo" && m?.nome !== motoristaFiltro) return false;
+      if (dataPartes) {
+        const dt = normalizarData(s.dataSaida);
+        if (!dt) return false;
+        if (modoData === "dia" && dt.iso !== dataPartes.iso) return false;
+        if (modoData === "mes" && `${dt.ano}-${dt.mes}` !== `${dataPartes.ano}-${dataPartes.mes}`) return false;
+        if (modoData === "ano" && dt.ano !== dataPartes.ano) return false;
+      }
       return true;
     });
-  }, [solicitacoesBase, anoFiltro, mesFiltro, diaFiltro, placaAtiva, motoristaFiltro]);
+  }, [dadosFrota, empresaId, mapaVeiculos, mapaMotoristas, placaAtiva, motoristaFiltro, dataPartes, modoData]);
 
   const resumo = useMemo(() => {
-    const somaCat = (nome) =>
-      custosFiltrados.filter((c) => c.categoria === nome).reduce((acc, c) => acc + c.valor, 0);
+    let combustivel = 0;
+    let manutencao = 0;
+    const porPlaca = {};
+    const porPeriodo = {};
+    const porMotoristaViagens = {};
 
-    const combustivel = somaCat("Combustível");
-    const manutencao = somaCat("Manutenção");
-    const pneus = somaCat("Pneus");
-    const baterias = somaCat("Baterias");
-    const encargos = custosFiltrados
-      .filter((c) => !["Combustível", "Manutenção", "Pneus", "Baterias"].includes(c.categoria))
-      .reduce((acc, c) => acc + c.valor, 0);
-    const total = combustivel + manutencao + pneus + baterias + encargos;
-
-    // Série temporal: por dia se mês/dia selecionado, senão por mês
-    const mapaTempo = new Map();
-    custosFiltrados.forEach((c) => {
-      const chave = mesFiltro !== "TODOS" ? `${c.dia || "--"}/${c.mes || "--"}` : `${c.mes || "--"}/${c.ano || ""}`;
-      mapaTempo.set(chave, (mapaTempo.get(chave) || 0) + c.valor);
-    });
-    const serieTempo = Array.from(mapaTempo.entries()).map(([label, valor]) => ({ label, valor }));
-    const maxTempo = Math.max(...serieTempo.map((s) => s.valor), 1);
-
-    // Gasto e KM por veículo
-    const porVeiculo = veiculos.map((v) => {
-      const gasto = custosFiltrados
-        .filter((c) => c.veiculoId === Number(v.id))
-        .reduce((acc, c) => acc + c.valor, 0);
-      const viagensV = viagensFiltradas.filter((s) => Number(s.veiculoId) === Number(v.id));
-      const kmViagens = viagensV.reduce((acc, s) => {
-        if (s.kmPercorridos != null) return acc + Number(s.kmPercorridos);
-        if (s.kmRetorno != null && s.kmSaida != null) return acc + Math.max(0, Number(s.kmRetorno) - Number(s.kmSaida));
-        return acc;
-      }, 0);
-      const kmRodado = kmViagens > 0 ? kmViagens : Number(v.kmAtual || 0);
-      return { id: v.id, placa: v.placa, modelo: v.modelo, gasto, viagens: viagensV.length, kmRodado };
+    veiculos.forEach((v) => {
+      porPlaca[v.placa] = 0;
     });
 
-    const ordenadoGasto = [...porVeiculo].sort((a, b) => b.gasto - a.gasto);
-    const maiorDespesa = ordenadoGasto[0] || null;
-    const menorDespesa =
-      ordenadoGasto.length > 0 ? ordenadoGasto[ordenadoGasto.length - 1] : null;
-    const maisRodouVeiculo = [...porVeiculo].sort((a, b) => b.kmRodado - a.kmRodado)[0] || null;
-    const maxGastoVeiculo = Math.max(...porVeiculo.map((v) => v.gasto), 1);
-
-    // Desempenho por motorista
-    const porMotorista = motoristas.map((m) => {
-      const viagensM = viagensFiltradas.filter((s) => Number(s.motoristaId) === Number(m.id));
-      const km = viagensM.reduce((acc, s) => {
-        if (s.kmPercorridos != null) return acc + Number(s.kmPercorridos);
-        if (s.kmRetorno != null && s.kmSaida != null) return acc + Math.max(0, Number(s.kmRetorno) - Number(s.kmSaida));
-        return acc;
-      }, 0);
-      return { id: m.id, nome: m.nome, viagens: viagensM.length, km };
+    eventosFiltrados.forEach((ev) => {
+      if (ev.categoria === "combustivel") combustivel += ev.valor;
+      else manutencao += ev.valor;
+      porPlaca[ev.placa] = (porPlaca[ev.placa] || 0) + ev.valor;
+      const chavePeriodo = ev.dataIso ? `${ev.ano}-${ev.mes}` : "Sem data";
+      porPeriodo[chavePeriodo] = (porPeriodo[chavePeriodo] || 0) + ev.valor;
     });
-    const quemRodouMais = [...porMotorista].sort((a, b) => b.km - a.km)[0] || null;
-    const quemFezMaisViagens = [...porMotorista].sort((a, b) => b.viagens - a.viagens)[0] || null;
-    const maxKmMotorista = Math.max(...porMotorista.map((m) => m.km), 1);
 
-    const pctComb = total > 0 ? Math.round((combustivel / total) * 100) : 0;
+    viagensFiltradas.forEach((s) => {
+      const nome = mapaMotoristas[Number(s.motoristaId)]?.nome || "Sem vínculo";
+      const km =
+        s.kmPercorridos != null
+          ? Number(s.kmPercorridos)
+          : s.kmRetorno != null
+          ? Math.max(0, Number(s.kmRetorno) - Number(s.kmSaida || 0))
+          : 0;
+      if (!porMotoristaViagens[nome]) porMotoristaViagens[nome] = { viagens: 0, km: 0 };
+      porMotoristaViagens[nome].viagens += 1;
+      porMotoristaViagens[nome].km += km;
+    });
+
+    const total = combustivel + manutencao;
+    const entradasPlaca = Object.entries(porPlaca).sort((a, b) => b[1] - a[1]);
+    const maiorDespesa = entradasPlaca[0] || ["—", 0];
+    const menorDespesa = entradasPlaca[entradasPlaca.length - 1] || ["—", 0];
+
+    const entradasMotorista = Object.entries(porMotoristaViagens).sort((a, b) => b[1].km - a[1].km);
+    const motoristaMaisRodou = entradasMotorista[0] || ["—", { viagens: 0, km: 0 }];
+    const maisViagens = [...entradasMotorista].sort((a, b) => b[1].viagens - a[1].viagens)[0] || [
+      "—",
+      { viagens: 0, km: 0 },
+    ];
+
+    const veiculosOrdenadosKm = [...veiculos].sort((a, b) => Number(b.kmAtual || 0) - Number(a.kmAtual || 0));
+    const veiculoMaisRodou = veiculosOrdenadosKm[0] || null;
+
+    const pctCombustivel = total > 0 ? Math.round((combustivel / total) * 100) : 0;
 
     return {
       total,
       combustivel,
       manutencao,
-      pneus,
-      baterias,
-      encargos,
-      pctComb,
-      serieTempo,
-      maxTempo,
-      porVeiculo,
-      maxGastoVeiculo,
       maiorDespesa,
       menorDespesa,
-      maisRodouVeiculo,
-      porMotorista,
-      maxKmMotorista,
-      quemRodouMais,
-      quemFezMaisViagens,
+      motoristaMaisRodou,
+      maisViagens,
+      veiculoMaisRodou,
+      pctCombustivel,
+      porPeriodo: Object.entries(porPeriodo).sort((a, b) => a[0].localeCompare(b[0])),
     };
-  }, [custosFiltrados, viagensFiltradas, veiculos, motoristas, mesFiltro]);
+  }, [eventosFiltrados, viagensFiltradas, veiculos, mapaMotoristas]);
 
   const limparFiltros = () => {
-    setAnoFiltro("TODOS");
-    setMesFiltro("TODOS");
-    setDiaFiltro("TODOS");
-    setMotoristaFiltro("TODOS");
+    setDataRef("");
+    setModoData("dia");
+    setPlacaFiltro("Tudo");
+    setMotoristaFiltro("Tudo");
     onSelecionarVeiculo?.(null);
   };
+
+  const handlePlacaChange = (valor) => {
+    setPlacaFiltro(valor);
+    if (valor === "Tudo") {
+      onSelecionarVeiculo?.(null);
+      return;
+    }
+    const encontrado = veiculos.find((v) => v.placa === valor);
+    if (encontrado) onSelecionarVeiculo?.(encontrado.id);
+  };
+
+  const maxPeriodo = useMemo(
+    () => Math.max(1, ...resumo.porPeriodo.map(([, v]) => v)),
+    [resumo.porPeriodo]
+  );
 
   return (
     <section
       style={{
-        background: "#0f172a",
-        color: "#e2e8f0",
+        background: "#0d1b2a",
+        color: "#f8fafc",
         borderRadius: 16,
-        padding: 18,
+        padding: 20,
         border: "1px solid #1e293b",
       }}
     >
-      <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 12, marginBottom: 16 }}>
+      <div
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          justifyContent: "space-between",
+          alignItems: "flex-start",
+          gap: 12,
+          marginBottom: 16,
+        }}
+      >
         <div>
-          <h2 style={{ margin: 0, color: "#fff", letterSpacing: 0.4 }}>
+          <h2 style={{ margin: 0, fontSize: "1.25rem", letterSpacing: "0.02em" }}>
             GESTÃO DE FROTA — CUSTOS &amp; DESEMPENHO ({empresaNome})
           </h2>
-          <small style={{ color: "#94a3b8" }}>
-            Clique nos filtros laterais ou nas barras para cruzar dia, mês, ano, placa e motorista.
-          </small>
+          <p style={{ margin: "4px 0 0", color: "#94a3b8", fontSize: "0.9rem" }}>
+            Data única ligada a ano, mês e dia — cruze com placa e motorista em tempo real.
+          </p>
         </div>
-        <div style={{ display: "flex", gap: 8 }}>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
           <button type="button" className="btn-secondary" onClick={limparFiltros}>
             Limpar Filtros
           </button>
-          <button type="button" className="btn-primary" onClick={onVoltarOperacao}>
-            Voltar para Operação
-          </button>
+          {onVoltarOperacao && (
+            <button type="button" className="btn-primary" onClick={onVoltarOperacao}>
+              Voltar para Operação
+            </button>
+          )}
         </div>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "220px 1fr", gap: 16, alignItems: "start" }}>
-        {/* Coluna de Filtros estilo BI */}
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "minmax(230px, 280px) 1fr",
+          gap: 16,
+          alignItems: "start",
+        }}
+      >
         <aside
           style={{
-            background: "#111c33",
-            border: "1px solid #1e293b",
+            background: "#112236",
             borderRadius: 12,
-            padding: 12,
+            padding: 14,
+            border: "1px solid #1e3a5f",
             display: "grid",
-            gap: 10,
+            gap: 14,
           }}
         >
-          <label style={{ display: "grid", gap: 4, fontSize: "0.82rem" }}>
-            Ano
-            <select value={anoFiltro} onChange={(e) => setAnoFiltro(e.target.value)} style={{ padding: 7, borderRadius: 6 }}>
-              <option value="TODOS">Tudo</option>
-              {opcoesPeriodo.anos.map((a) => <option key={a} value={a}>{a}</option>)}
-            </select>
-          </label>
+          <div style={{ display: "grid", gap: 6 }}>
+            <label htmlFor="bi-data-unica" style={{ fontSize: "0.85rem", fontWeight: 700, color: "#e2e8f0" }}>
+              Data (Ano / Mês / Dia)
+            </label>
+            <div style={{ display: "flex", gap: 6 }}>
+              <input
+                id="bi-data-unica"
+                type="date"
+                value={dataRef}
+                onChange={(e) => setDataRef(e.target.value)}
+                style={{
+                  flex: 1,
+                  padding: "8px 10px",
+                  borderRadius: 8,
+                  border: "1px solid #334155",
+                  background: "#0f172a",
+                  color: "#f8fafc",
+                }}
+              />
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => setDataRef("")}
+                title="Mostrar todas as datas"
+              >
+                Tudo
+              </button>
+            </div>
+            <div style={{ display: "flex", gap: 4, marginTop: 2 }}>
+              {[
+                { id: "dia", label: "Dia exato" },
+                { id: "mes", label: "Mês" },
+                { id: "ano", label: "Ano" },
+              ].map((op) => (
+                <button
+                  key={op.id}
+                  type="button"
+                  onClick={() => setModoData(op.id)}
+                  style={{
+                    flex: 1,
+                    padding: "5px 6px",
+                    borderRadius: 6,
+                    fontSize: "0.78rem",
+                    fontWeight: 600,
+                    cursor: "pointer",
+                    border: "1px solid #334155",
+                    background: modoData === op.id ? "#2563eb" : "#0f172a",
+                    color: "#f8fafc",
+                  }}
+                >
+                  {op.label}
+                </button>
+              ))}
+            </div>
+          </div>
 
-          <label style={{ display: "grid", gap: 4, fontSize: "0.82rem" }}>
-            Mês
-            <select value={mesFiltro} onChange={(e) => setMesFiltro(e.target.value)} style={{ padding: 7, borderRadius: 6 }}>
-              <option value="TODOS">Tudo</option>
-              {opcoesPeriodo.meses.map((m) => <option key={m} value={m}>{m}</option>)}
-            </select>
-          </label>
-
-          <label style={{ display: "grid", gap: 4, fontSize: "0.82rem" }}>
-            Dia
-            <select value={diaFiltro} onChange={(e) => setDiaFiltro(e.target.value)} style={{ padding: 7, borderRadius: 6 }}>
-              <option value="TODOS">Tudo</option>
-              {opcoesPeriodo.dias.map((d) => <option key={d} value={d}>{d}</option>)}
-            </select>
-          </label>
-
-          <label style={{ display: "grid", gap: 4, fontSize: "0.82rem" }}>
+          <label style={{ display: "grid", gap: 6, fontSize: "0.85rem", fontWeight: 700, color: "#e2e8f0" }}>
             Placa / Veículo
             <select
-              value={placaAtiva || ""}
-              onChange={(e) => onSelecionarVeiculo?.(e.target.value ? Number(e.target.value) : null)}
-              style={{ padding: 7, borderRadius: 6 }}
+              value={placaAtiva}
+              onChange={(e) => handlePlacaChange(e.target.value)}
+              style={{
+                padding: "8px 10px",
+                borderRadius: 8,
+                border: "1px solid #334155",
+                background: "#0f172a",
+                color: "#f8fafc",
+              }}
             >
-              <option value="">Tudo</option>
-              {veiculos.map((v) => <option key={v.id} value={v.id}>{v.placa} — {v.modelo}</option>)}
+              <option value="Tudo">Tudo</option>
+              {veiculos.map((v) => (
+                <option key={v.id} value={v.placa}>
+                  {v.placa} — {v.modelo}
+                </option>
+              ))}
             </select>
           </label>
 
-          <label style={{ display: "grid", gap: 4, fontSize: "0.82rem" }}>
+          <label style={{ display: "grid", gap: 6, fontSize: "0.85rem", fontWeight: 700, color: "#e2e8f0" }}>
             Motorista
-            <select value={motoristaFiltro} onChange={(e) => setMotoristaFiltro(e.target.value)} style={{ padding: 7, borderRadius: 6 }}>
-              <option value="TODOS">Tudo</option>
-              {motoristas.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
+            <select
+              value={motoristaFiltro}
+              onChange={(e) => setMotoristaFiltro(e.target.value)}
+              style={{
+                padding: "8px 10px",
+                borderRadius: 8,
+                border: "1px solid #334155",
+                background: "#0f172a",
+                color: "#f8fafc",
+              }}
+            >
+              <option value="Tudo">Tudo</option>
+              {motoristas.map((m) => (
+                <option key={m.id} value={m.nome}>
+                  {m.nome}
+                </option>
+              ))}
             </select>
           </label>
         </aside>
 
-        {/* Área principal de KPIs e Gráficos */}
         <div style={{ display: "grid", gap: 14 }}>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))", gap: 10 }}>
-            <div style={{ background: "#1e293b", padding: 12, borderRadius: 10 }}>
-              <div style={{ fontSize: "0.78rem", color: "#94a3b8" }}>Custos Total</div>
-              <strong style={{ fontSize: "1.15rem", color: "#fff" }}>{formatarMoeda(resumo.total, moeda, taxaEur)}</strong>
+            <div style={{ background: "#16263b", borderRadius: 12, padding: 14 }}>
+              <div style={{ fontSize: "0.8rem", color: "#94a3b8" }}>Custos Total</div>
+              <div style={{ fontSize: "1.3rem", fontWeight: 700, marginTop: 4 }}>
+                {formatarMoeda(resumo.total, moeda, taxaEur)}
+              </div>
             </div>
-            <div style={{ background: "#1e293b", padding: 12, borderRadius: 10 }}>
-              <div style={{ fontSize: "0.78rem", color: "#94a3b8" }}>Combustível</div>
-              <strong style={{ fontSize: "1.15rem", color: "#34d399" }}>{formatarMoeda(resumo.combustivel, moeda, taxaEur)}</strong>
+            <div style={{ background: "#16263b", borderRadius: 12, padding: 14 }}>
+              <div style={{ fontSize: "0.8rem", color: "#94a3b8" }}>Combustível</div>
+              <div style={{ fontSize: "1.3rem", fontWeight: 700, color: "#4ade80", marginTop: 4 }}>
+                {formatarMoeda(resumo.combustivel, moeda, taxaEur)}
+              </div>
             </div>
-            <div style={{ background: "#1e293b", padding: 12, borderRadius: 10 }}>
-              <div style={{ fontSize: "0.78rem", color: "#94a3b8" }}>Manutenção</div>
-              <strong style={{ fontSize: "1.15rem", color: "#60a5fa" }}>{formatarMoeda(resumo.manutencao, moeda, taxaEur)}</strong>
+            <div style={{ background: "#16263b", borderRadius: 12, padding: 14 }}>
+              <div style={{ fontSize: "0.8rem", color: "#94a3b8" }}>Manutenção</div>
+              <div style={{ fontSize: "1.3rem", fontWeight: 700, color: "#60a5fa", marginTop: 4 }}>
+                {formatarMoeda(resumo.manutencao, moeda, taxaEur)}
+              </div>
             </div>
-            <div style={{ background: "#1e293b", padding: 12, borderRadius: 10 }}>
-              <div style={{ fontSize: "0.78rem", color: "#94a3b8" }}>Maior Despesa</div>
-              <strong style={{ fontSize: "1rem", color: "#fbbf24" }}>
-                {resumo.maiorDespesa ? `${resumo.maiorDespesa.placa} (${formatarMoeda(resumo.maiorDespesa.gasto, moeda, taxaEur)})` : "—"}
-              </strong>
+            <div style={{ background: "#16263b", borderRadius: 12, padding: 14 }}>
+              <div style={{ fontSize: "0.8rem", color: "#94a3b8" }}>Maior Despesa</div>
+              <div style={{ fontSize: "1.05rem", fontWeight: 700, color: "#fbbf24", marginTop: 4 }}>
+                {resumo.maiorDespesa[0]} ({formatarMoeda(resumo.maiorDespesa[1], moeda, taxaEur)})
+              </div>
             </div>
-            <div style={{ background: "#1e293b", padding: 12, borderRadius: 10 }}>
-              <div style={{ fontSize: "0.78rem", color: "#94a3b8" }}>Menor Despesa</div>
-              <strong style={{ fontSize: "1rem", color: "#93c5fd" }}>
-                {resumo.menorDespesa ? `${resumo.menorDespesa.placa} (${formatarMoeda(resumo.menorDespesa.gasto, moeda, taxaEur)})` : "—"}
-              </strong>
+            <div style={{ background: "#16263b", borderRadius: 12, padding: 14 }}>
+              <div style={{ fontSize: "0.8rem", color: "#94a3b8" }}>Menor Despesa</div>
+              <div style={{ fontSize: "1.05rem", fontWeight: 700, color: "#93c5fd", marginTop: 4 }}>
+                {resumo.menorDespesa[0]} ({formatarMoeda(resumo.menorDespesa[1], moeda, taxaEur)})
+              </div>
             </div>
-            <div style={{ background: "#1e293b", padding: 12, borderRadius: 10 }}>
-              <div style={{ fontSize: "0.78rem", color: "#94a3b8" }}>Motorista que Mais Rodou</div>
-              <strong style={{ fontSize: "1rem", color: "#fff" }}>
-                {resumo.quemRodouMais ? `${resumo.quemRodouMais.nome} (${resumo.quemRodouMais.km.toLocaleString("pt-BR")} km)` : "—"}
-              </strong>
+            <div style={{ background: "#16263b", borderRadius: 12, padding: 14 }}>
+              <div style={{ fontSize: "0.8rem", color: "#94a3b8" }}>Motorista que Mais Rodou</div>
+              <div style={{ fontSize: "1rem", fontWeight: 700, marginTop: 4 }}>
+                {resumo.motoristaMaisRodou[0]} ({resumo.motoristaMaisRodou[1].km.toLocaleString("pt-BR")} km)
+              </div>
             </div>
-            <div style={{ background: "#1e293b", padding: 12, borderRadius: 10 }}>
-              <div style={{ fontSize: "0.78rem", color: "#94a3b8" }}>Mais Viagens</div>
-              <strong style={{ fontSize: "1rem", color: "#fff" }}>
-                {resumo.quemFezMaisViagens ? `${resumo.quemFezMaisViagens.nome} (${resumo.quemFezMaisViagens.viagens})` : "—"}
-              </strong>
+            <div style={{ background: "#16263b", borderRadius: 12, padding: 14 }}>
+              <div style={{ fontSize: "0.8rem", color: "#94a3b8" }}>Mais Viagens</div>
+              <div style={{ fontSize: "1rem", fontWeight: 700, marginTop: 4 }}>
+                {resumo.maisViagens[0]} ({resumo.maisViagens[1].viagens})
+              </div>
             </div>
-            <div style={{ background: "#1e293b", padding: 12, borderRadius: 10 }}>
-              <div style={{ fontSize: "0.78rem", color: "#94a3b8" }}>Veículo que Mais Rodou</div>
-              <strong style={{ fontSize: "1rem", color: "#fff" }}>
-                {resumo.maisRodouVeiculo ? `${resumo.maisRodouVeiculo.placa} (${resumo.maisRodouVeiculo.kmRodado.toLocaleString("pt-BR")} km)` : "—"}
-              </strong>
+            <div style={{ background: "#16263b", borderRadius: 12, padding: 14 }}>
+              <div style={{ fontSize: "0.8rem", color: "#94a3b8" }}>Veículo que Mais Rodou</div>
+              <div style={{ fontSize: "1rem", fontWeight: 700, marginTop: 4 }}>
+                {resumo.veiculoMaisRodou
+                  ? `${resumo.veiculoMaisRodou.placa} (${Number(resumo.veiculoMaisRodou.kmAtual || 0).toLocaleString("pt-BR")} km)`
+                  : "—"}
+              </div>
             </div>
           </div>
 
           <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: 12 }}>
-            <div style={{ background: "#111c33", border: "1px solid #1e293b", borderRadius: 12, padding: 14 }}>
-              <h3 style={{ margin: "0 0 12px", fontSize: "0.95rem", color: "#fff" }}>
-                Custos por {mesFiltro !== "TODOS" ? "Dia" : "Mês / Ano"}
-              </h3>
-              <div style={{ display: "flex", alignItems: "flex-end", gap: 10, height: 150, paddingTop: 12 }}>
-                {resumo.serieTempo.length === 0 ? (
-                  <span style={{ color: "#94a3b8" }}>Sem lançamentos no filtro atual.</span>
-                ) : (
-                  resumo.serieTempo.map((p) => {
-                    const altura = Math.max(8, Math.round((p.valor / resumo.maxTempo) * 120));
+            <div style={{ background: "#16263b", borderRadius: 12, padding: 16 }}>
+              <h3 style={{ margin: "0 0 12px", fontSize: "0.98rem" }}>Custos por Mês / Ano</h3>
+              {resumo.porPeriodo.length === 0 ? (
+                <p style={{ color: "#94a3b8", margin: 0 }}>Sem lançamentos para o filtro atual.</p>
+              ) : (
+                <div style={{ display: "flex", alignItems: "flex-end", gap: 16, minHeight: 150, paddingTop: 12 }}>
+                  {resumo.porPeriodo.map(([periodo, valor]) => {
+                    const altura = Math.max(12, Math.round((valor / maxPeriodo) * 120));
                     return (
-                      <div key={p.label} style={{ flex: 1, display: "grid", justifyItems: "center", gap: 4 }}>
-                        <span style={{ fontSize: "0.72rem", color: "#cbd5e1" }}>{formatarMoeda(p.valor, moeda, taxaEur)}</span>
-                        <div style={{ width: "100%", maxWidth: 44, height: altura, background: "#ef4444", borderRadius: "6px 6px 0 0" }} />
-                        <span style={{ fontSize: "0.75rem", color: "#94a3b8" }}>{p.label}</span>
+                      <div key={periodo} style={{ display: "grid", justifyItems: "center", gap: 6 }}>
+                        <span style={{ fontSize: "0.78rem", color: "#e2e8f0" }}>
+                          {formatarMoeda(valor, moeda, taxaEur)}
+                        </span>
+                        <div
+                          style={{
+                            width: 48,
+                            height: altura,
+                            borderRadius: "8px 8px 0 0",
+                            background: "#ef4444",
+                          }}
+                        />
+                        <span style={{ fontSize: "0.78rem", color: "#94a3b8" }}>{periodo}</span>
                       </div>
                     );
-                  })
-                )}
-              </div>
-            </div>
-
-            <div style={{ background: "#111c33", border: "1px solid #1e293b", borderRadius: 12, padding: 14, display: "grid", placeItems: "center" }}>
-              <div
-                style={{
-                  width: 120,
-                  height: 120,
-                  borderRadius: "50%",
-                  background: `conic-gradient(#22c55e ${resumo.pctComb}%, #3b82f6 0)`,
-                  display: "grid",
-                  placeItems: "center",
-                }}
-              >
-                <div style={{ width: 78, height: 78, borderRadius: "50%", background: "#111c33", display: "grid", placeItems: "center", textAlign: "center", fontSize: "0.8rem" }}>
-                  <strong>{resumo.pctComb}%</strong>
-                  <span style={{ color: "#94a3b8", fontSize: "0.7rem" }}>Combust.</span>
+                  })}
                 </div>
-              </div>
-            </div>
-          </div>
-
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 12 }}>
-            <div style={{ background: "#111c33", border: "1px solid #1e293b", borderRadius: 12, padding: 14 }}>
-              <h3 style={{ margin: "0 0 10px", fontSize: "0.95rem", color: "#fff" }}>Gasto e KM por Veículo (clique para filtrar)</h3>
-              <div style={{ display: "grid", gap: 8 }}>
-                {resumo.porVeiculo.map((v) => {
-                  const pct = Math.max(4, Math.round((v.gasto / resumo.maxGastoVeiculo) * 100));
-                  const ativo = placaAtiva === Number(v.id);
-                  return (
-                    <button
-                      key={v.id}
-                      type="button"
-                      onClick={() => onSelecionarVeiculo?.(ativo ? null : Number(v.id))}
-                      style={{
-                        textAlign: "left",
-                        background: ativo ? "#1e3a5f" : "transparent",
-                        border: "1px solid #26354d",
-                        borderRadius: 8,
-                        padding: 8,
-                        color: "#e2e8f0",
-                        cursor: "pointer",
-                      }}
-                    >
-                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.84rem" }}>
-                        <strong>{v.placa} — {v.modelo}</strong>
-                        <span>{formatarMoeda(v.gasto, moeda, taxaEur)}</span>
-                      </div>
-                      <div style={{ fontSize: "0.76rem", color: "#94a3b8", marginBottom: 4 }}>
-                        {v.kmRodado.toLocaleString("pt-BR")} km · {v.viagens} viagem(ns)
-                      </div>
-                      <div style={{ height: 6, background: "#0f172a", borderRadius: 999, overflow: "hidden" }}>
-                        <div style={{ width: `${pct}%`, height: "100%", background: "#eab308" }} />
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
+              )}
             </div>
 
-            <div style={{ background: "#111c33", border: "1px solid #1e293b", borderRadius: 12, padding: 14 }}>
-              <h3 style={{ margin: "0 0 10px", fontSize: "0.95rem", color: "#fff" }}>Desempenho por Motorista (clique para filtrar)</h3>
-              <div style={{ display: "grid", gap: 8 }}>
-                {resumo.porMotorista.map((m) => {
-                  const pct = Math.max(4, Math.round((m.km / resumo.maxKmMotorista) * 100));
-                  const ativo = motoristaFiltro !== "TODOS" && Number(motoristaFiltro) === Number(m.id);
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => setMotoristaFiltro(ativo ? "TODOS" : String(m.id))}
-                      style={{
-                        textAlign: "left",
-                        background: ativo ? "#1e3a5f" : "transparent",
-                        border: "1px solid #26354d",
-                        borderRadius: 8,
-                        padding: 8,
-                        color: "#e2e8f0",
-                        cursor: "pointer",
-                      }}
-                    >
-                      <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.84rem" }}>
-                        <strong>{m.nome}</strong>
-                        <span>{m.km.toLocaleString("pt-BR")} km</span>
-                      </div>
-                      <div style={{ fontSize: "0.76rem", color: "#94a3b8", marginBottom: 4 }}>
-                        {m.viagens} viagem(ns)
-                      </div>
-                      <div style={{ height: 6, background: "#0f172a", borderRadius: 999, overflow: "hidden" }}>
-                        <div style={{ width: `${pct}%`, height: "100%", background: "#38bdf8" }} />
-                      </div>
-                    </button>
-                  );
-                })}
+            <div
+              style={{
+                background: "#16263b",
+                borderRadius: 12,
+                padding: 16,
+                display: "grid",
+                placeItems: "center",
+                textAlign: "center",
+              }}
+            >
+              <div>
+                <div
+                  style={{
+                    width: 112,
+                    height: 112,
+                    borderRadius: "50%",
+                    margin: "0 auto 10px",
+                    display: "grid",
+                    placeItems: "center",
+                    background: `conic-gradient(#22c55e ${resumo.pctCombustivel}%, #2563eb 0)`,
+                  }}
+                >
+                  <div
+                    style={{
+                      width: 84,
+                      height: 84,
+                      borderRadius: "50%",
+                      background: "#16263b",
+                      display: "grid",
+                      placeItems: "center",
+                      fontWeight: 700,
+                      fontSize: "1.1rem",
+                    }}
+                  >
+                    {resumo.pctCombustivel}%
+                  </div>
+                </div>
+                <div style={{ fontSize: "0.85rem", color: "#cbd5e1" }}>Combustível vs. Manutenção</div>
               </div>
             </div>
           </div>
