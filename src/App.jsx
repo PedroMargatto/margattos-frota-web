@@ -103,17 +103,17 @@ const MENU_LATERAL = [
   { id: "veiculos", label: "Veículos", relatorio: "R01", resumo: "Cadastro, consulta, atualização e baixa/exclusão de veículos." },
   { id: "motoristas", label: "Motoristas", relatorio: "R01", resumo: "Cadastro, atualização, exclusão e validade da CNH." },
   { id: "solicitacoes", label: "Solicitações", relatorio: "R02", resumo: "Vínculo motorista-veículo e solicitações de saída." },
-  { id: "devolucao", label: "Devolução / Vistoria", relatorio: "R08", resumo: "KM de saída/retorno, ocorrências e checklist de devolução." },
+  { id: "devolucao", label: "Devolução / Vistoria", relatorio: "R08", resumo: "KM de saída/retorno, cancelamento, ocorrências e checklist." },
   { id: "combustivel", label: "Abastecimento", relatorio: "R15", resumo: "Módulo próprio de abastecimento, litros e gastos por veículo." },
   { id: "troca-oleo", label: "Troca de Óleo", relatorio: "R09", resumo: "Controle de óleo com alerta de vencimento por data e por KM rodado." },
   { id: "manutencao", label: "Manutenção", relatorio: "R10", resumo: "Bateria, pneus, revisão com mão de obra, seguro, IPVA, licenciamento e pedágio." },
-  { id: "despesas", label: "Despesas", relatorio: "R10", resumo: "Consolidado de despesas operacionais por veículo." },
+  { id: "despesas", label: "Despesas", relatorio: "R10", resumo: "Consolidado de despesas totais e por veículo." },
   { id: "pneus", label: "Pneus", relatorio: "R09", resumo: "Trocas de pneus, eixos e quilometragem por veículo." },
-  { id: "depreciacao", label: "Depreciação", relatorio: "R12", resumo: "Cálculo e histórico de depreciação da frota." },
+  { id: "depreciacao", label: "Depreciação", relatorio: "R12", resumo: "Cálculo, edição, exclusão e histórico de depreciação da frota." },
   { id: "checklist", label: "Checklist", relatorio: "R08", resumo: "Inspeções pré-viagem e pendências de segurança." },
   { id: "documentacao", label: "Documentação", relatorio: "R06", resumo: "Licenciamento, seguros, CRLV e vencimentos." },
-  { id: "multas", label: "Multas", relatorio: "R11", resumo: "Infrações registradas e rateio por veículo." },
-  { id: "calendario", label: "Calendário", relatorio: "R09", resumo: "Agenda de revisões e vistorias da frota." },
+  { id: "multas", label: "Multas", relatorio: "R11", resumo: "Infrações por veículo, edição, exclusão e rateio." },
+  { id: "calendario", label: "Calendário", relatorio: "R09", resumo: "Agenda de revisões, vencimentos de óleo, encargos e vistorias." },
   { id: "disponibilidade", label: "Disponibilidade", relatorio: "R02", resumo: "Veículos ativos, em rota ou em manutenção." },
 ];
 
@@ -147,6 +147,7 @@ const FROTA_FALLBACK = {
   baterias: [],
   encargosVeiculo: [],
   depreciacoes: [],
+  multas: [],
   baixasVeiculos: [],
   motoristas: MOTORISTAS_INICIAIS,
   solicitacoesViagem: [
@@ -178,6 +179,7 @@ function normalizarBaseFrota(payload) {
     baterias: Array.isArray(raiz.baterias) ? raiz.baterias : [],
     encargosVeiculo: Array.isArray(raiz.encargosVeiculo) ? raiz.encargosVeiculo : [],
     depreciacoes: Array.isArray(raiz.depreciacoes) ? raiz.depreciacoes : [],
+    multas: Array.isArray(raiz.multas) ? raiz.multas : [],
     baixasVeiculos: Array.isArray(raiz.baixasVeiculos) ? raiz.baixasVeiculos : [],
     motoristas: Array.isArray(raiz.motoristas) && raiz.motoristas.length > 0 ? raiz.motoristas : MOTORISTAS_INICIAIS,
     solicitacoesViagem: Array.isArray(raiz.solicitacoesViagem) ? raiz.solicitacoesViagem : FROTA_FALLBACK.solicitacoesViagem,
@@ -269,7 +271,10 @@ export default function App() {
   const [buscaVeiculoConsulta, setBuscaVeiculoConsulta] = useState("");
   const [buscaMotoristaConsulta, setBuscaMotoristaConsulta] = useState("");
 
-  // Usuários (com edição/refazer e exclusão)
+  // Modal de confirmação obrigatório para excluir
+  const [confirmacaoExclusao, setConfirmacaoExclusao] = useState(null);
+
+  // Usuários
   const [usuarios, setUsuarios] = useState(USUARIOS_INICIAIS);
   const [modalUsuarioAberto, setModalUsuarioAberto] = useState(false);
   const [usuarioEditandoId, setUsuarioEditandoId] = useState(null);
@@ -277,7 +282,7 @@ export default function App() {
   const [novoUsuarioEmail, setNovoUsuarioEmail] = useState("");
   const [novoUsuarioPerfil, setNovoUsuarioPerfil] = useState("executor");
 
-  // Veículos (cadastro e refazer/atualizar)
+  // Veículos
   const [modalCadastroVeiculoAberto, setModalCadastroVeiculoAberto] = useState(false);
   const [veiculoEditandoId, setVeiculoEditandoId] = useState(null);
   const [novaPlaca, setNovaPlaca] = useState("");
@@ -286,7 +291,7 @@ export default function App() {
   const [novoKmAtual, setNovoKmAtual] = useState("0");
   const [novaRevisaoPendente, setNovaRevisaoPendente] = useState(false);
 
-  // Motoristas (cadastro e refazer/atualizar)
+  // Motoristas
   const [modalMotoristaAberto, setModalMotoristaAberto] = useState(false);
   const [motoristaEditandoId, setMotoristaEditandoId] = useState(null);
   const [nomeMotorista, setNomeMotorista] = useState("");
@@ -321,14 +326,14 @@ export default function App() {
   const [dataBaixa, setDataBaixa] = useState("2026-12-26");
   const [observacaoBaixa, setObservacaoBaixa] = useState("");
 
-  // Abastecimento (com edição/refazer e troca de carro)
+  // Abastecimento
   const [abastEditandoId, setAbastEditandoId] = useState(null);
   const [dataAbast, setDataAbast] = useState("2026-12-26");
   const [tipoAbast, setTipoAbast] = useState("DIESEL");
   const [qtdAbast, setQtdAbast] = useState("100");
   const [valorAbast, setValorAbast] = useState("610");
 
-  // Troca de Óleo (com edição/refazer e troca de carro)
+  // Troca de Óleo
   const [oleoEditandoId, setOleoEditandoId] = useState(null);
   const [dataOleo, setDataOleo] = useState("2026-12-26");
   const [kmOleo, setKmOleo] = useState("");
@@ -337,7 +342,7 @@ export default function App() {
   const [tipoOleo, setTipoOleo] = useState("15W40 Sintético");
   const [valorOleo, setValorOleo] = useState("890");
 
-  // Manutenção (com edição/refazer e troca de carro para revisão/pneus/baterias/encargos)
+  // Manutenção
   const [abaManutencao, setAbaManutencao] = useState("lancamentos");
   const [buscaVeiculoManutencao, setBuscaVeiculoManutencao] = useState("");
   const [veiculosMarcadosIds, setVeiculosMarcadosIds] = useState([1]);
@@ -366,12 +371,20 @@ export default function App() {
   const [vencimentoEncargo, setVencimentoEncargo] = useState("2027-06-30");
   const [valorEncargo, setValorEncargo] = useState("4800");
 
-  // Depreciação (com edição/refazer e troca de carro)
+  // Depreciação
   const [depEditandoId, setDepEditandoId] = useState(null);
   const [valorBemDep, setValorBemDep] = useState("450000");
   const [valorResidualDep, setValorResidualDep] = useState("90000");
   const [vidaUtilAnosDep, setVidaUtilAnosDep] = useState("5");
   const [anosDecorridosDep, setAnosDecorridosDep] = useState("1");
+
+  // Multas
+  const [multaEditandoId, setMultaEditandoId] = useState(null);
+  const [dataMulta, setDataMulta] = useState("2026-12-26");
+  const [autoMulta, setAutoMulta] = useState("");
+  const [descricaoMulta, setDescricaoMulta] = useState("Excesso de velocidade");
+  const [pontosMulta, setPontosMulta] = useState("5");
+  const [valorMulta, setValorMulta] = useState("195.23");
 
   const podeCadastrarUsuario = perfilLogado === "gerente" || perfilLogado === "diretor";
 
@@ -379,6 +392,16 @@ export default function App() {
     setMensagemToast(texto);
     window.clearTimeout(window.__margattoToastTimer);
     window.__margattoToastTimer = window.setTimeout(() => setMensagemToast(""), 3600);
+  };
+
+  const solicitarConfirmacaoExclusao = ({ titulo, descricao, aoConfirmar }) => {
+    setConfirmacaoExclusao({ titulo, descricao, aoConfirmar });
+  };
+
+  const executarConfirmacaoExclusao = () => {
+    if (!confirmacaoExclusao?.aoConfirmar) return;
+    confirmacaoExclusao.aoConfirmar();
+    setConfirmacaoExclusao(null);
   };
 
   useEffect(() => {
@@ -555,6 +578,7 @@ export default function App() {
   const bateriasFiltradas = useMemo(() => filtrarPorVeiculo(frotaBase.baterias || []), [frotaBase.baterias, empresaId, veiculoSelecionadoId]);
   const encargosFiltrados = useMemo(() => filtrarPorVeiculo(frotaBase.encargosVeiculo || []), [frotaBase.encargosVeiculo, empresaId, veiculoSelecionadoId]);
   const depreciacoesFiltradas = useMemo(() => filtrarPorVeiculo(frotaBase.depreciacoes || []), [frotaBase.depreciacoes, empresaId, veiculoSelecionadoId]);
+  const multasFiltradas = useMemo(() => filtrarPorVeiculo(frotaBase.multas || []), [frotaBase.multas, empresaId, veiculoSelecionadoId]);
   const usuariosEmpresa = useMemo(() => usuarios.filter((u) => Number(u.empresaId) === Number(empresaId)), [usuarios, empresaId]);
 
   const alertasOleoEmpresa = useMemo(() => {
@@ -595,6 +619,7 @@ export default function App() {
     setModalCadastroVeiculoAberto(false);
     setModalMotoristaAberto(false);
     setModalSolicitacaoAberto(false);
+    setConfirmacaoExclusao(null);
     setVeiculoParaBaixa(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -633,8 +658,14 @@ export default function App() {
       notificar("Mantenha ao menos um usuário ativo no sistema.");
       return;
     }
-    setUsuarios((prev) => prev.filter((item) => Number(item.id) !== Number(u.id)));
-    notificar(`Usuário ${u.nome} excluído.`);
+    solicitarConfirmacaoExclusao({
+      titulo: "Confirmar exclusão de usuário",
+      descricao: `Deseja realmente excluir o usuário "${u.nome}"?`,
+      aoConfirmar: () => {
+        setUsuarios((prev) => prev.filter((item) => Number(item.id) !== Number(u.id)));
+        notificar(`Usuário ${u.nome} excluído.`);
+      },
+    });
   };
 
   const salvarNovoUsuario = (e) => {
@@ -736,11 +767,17 @@ export default function App() {
   };
 
   const excluirMotorista = (m) => {
-    setFrotaBase((prev) => ({
-      ...prev,
-      motoristas: (prev.motoristas || []).filter((item) => Number(item.id) !== Number(m.id)),
-    }));
-    notificar(`Motorista ${m.nome} excluído do sistema.`);
+    solicitarConfirmacaoExclusao({
+      titulo: "Confirmar exclusão de motorista",
+      descricao: `Deseja realmente excluir o motorista "${m.nome}"?`,
+      aoConfirmar: () => {
+        setFrotaBase((prev) => ({
+          ...prev,
+          motoristas: (prev.motoristas || []).filter((item) => Number(item.id) !== Number(m.id)),
+        }));
+        notificar(`Motorista ${m.nome} excluído do sistema.`);
+      },
+    });
   };
 
   const salvarNovoMotorista = (e) => {
@@ -796,11 +833,17 @@ export default function App() {
   };
 
   const excluirSolicitacao = (s) => {
-    setFrotaBase((prev) => ({
-      ...prev,
-      solicitacoesViagem: (prev.solicitacoesViagem || []).filter((item) => Number(item.id) !== Number(s.id)),
-    }));
-    notificar(`Solicitação ${s.codigo} excluída.`);
+    solicitarConfirmacaoExclusao({
+      titulo: "Confirmar exclusão de solicitação",
+      descricao: `Deseja realmente excluir a solicitação ${s.codigo}?`,
+      aoConfirmar: () => {
+        setFrotaBase((prev) => ({
+          ...prev,
+          solicitacoesViagem: (prev.solicitacoesViagem || []).filter((item) => Number(item.id) !== Number(s.id)),
+        }));
+        notificar(`Solicitação ${s.codigo} excluída.`);
+      },
+    });
   };
 
   const criarSolicitacaoVinculo = (e) => {
@@ -867,6 +910,21 @@ export default function App() {
     setAbaAtiva("operacao");
   };
 
+  const cancelarSolicitacaoSemUso = () => {
+    const solAlvo = solicitacoesEmpresa.find((s) => Number(s.id) === Number(solicitacaoDevolucaoId));
+    const vId = Number(vistoriaVeiculoId || solAlvo?.veiculoId || 0);
+    setFrotaBase((prev) => ({
+      ...prev,
+      solicitacoesViagem: (prev.solicitacoesViagem || []).map((s) =>
+        solAlvo && Number(s.id) === Number(solAlvo.id)
+          ? { ...s, status: "CANCELADA", ocorrencias: ocorrenciasForm.trim() || "Cancelada — veículo não utilizado." }
+          : s
+      ),
+      veiculos: prev.veiculos.map((v) => (Number(v.id) === vId ? { ...v, status: "Ativo" } : v)),
+    }));
+    notificar("Solicitação cancelada (veículo não utilizado) e devolvido a Ativo.");
+  };
+
   const confirmarDevolucaoEVistoria = (e) => {
     e.preventDefault();
     const solAlvo = solicitacoesEmpresa.find((s) => Number(s.id) === Number(solicitacaoDevolucaoId));
@@ -915,22 +973,29 @@ export default function App() {
   const confirmarBaixaVeiculo = (e) => {
     e.preventDefault();
     if (!veiculoParaBaixa) return;
-    const idAlvo = Number(veiculoParaBaixa.id);
-    const registroBaixa = {
-      id: Date.now(), empresaId: veiculoParaBaixa.empresaId, veiculoId: idAlvo,
-      placa: veiculoParaBaixa.placa, modelo: veiculoParaBaixa.modelo, kmFinal: Number(veiculoParaBaixa.kmAtual || 0),
-      motivo: motivoBaixa, data: dataBaixa, observacao: observacaoBaixa.trim(), responsavel: labelPerfil(perfilLogado),
-    };
-    const restantes = frotaBase.veiculos.filter((v) => Number(v.id) !== idAlvo);
-    setFrotaBase((prev) => ({ ...prev, veiculos: restantes, baixasVeiculos: [registroBaixa, ...(prev.baixasVeiculos || [])] }));
-    setVeiculosMarcadosIds((prev) => prev.filter((id) => Number(id) !== idAlvo));
-    if (Number(veiculoSelecionadoId) === idAlvo) {
-      const proximo = restantes.find((v) => Number(v.empresaId) === Number(empresaId));
-      setVeiculoSelecionadoId(proximo ? proximo.id : null);
-      setVeiculoIdLancamento(proximo ? proximo.id : null);
-    }
-    setVeiculoParaBaixa(null);
-    notificar(`Veículo ${registroBaixa.placa} excluído (${labelMotivoBaixa(registroBaixa.motivo)}).`);
+    const alvo = veiculoParaBaixa;
+    solicitarConfirmacaoExclusao({
+      titulo: "Confirmar baixa / exclusão de veículo",
+      descricao: `Deseja realmente excluir/baixar o veículo ${alvo.placa} — ${alvo.modelo}?`,
+      aoConfirmar: () => {
+        const idAlvo = Number(alvo.id);
+        const registroBaixa = {
+          id: Date.now(), empresaId: alvo.empresaId, veiculoId: idAlvo,
+          placa: alvo.placa, modelo: alvo.modelo, kmFinal: Number(alvo.kmAtual || 0),
+          motivo: motivoBaixa, data: dataBaixa, observacao: observacaoBaixa.trim(), responsavel: labelPerfil(perfilLogado),
+        };
+        const restantes = frotaBase.veiculos.filter((v) => Number(v.id) !== idAlvo);
+        setFrotaBase((prev) => ({ ...prev, veiculos: restantes, baixasVeiculos: [registroBaixa, ...(prev.baixasVeiculos || [])] }));
+        setVeiculosMarcadosIds((prev) => prev.filter((id) => Number(id) !== idAlvo));
+        if (Number(veiculoSelecionadoId) === idAlvo) {
+          const proximo = restantes.find((v) => Number(v.empresaId) === Number(empresaId));
+          setVeiculoSelecionadoId(proximo ? proximo.id : null);
+          setVeiculoIdLancamento(proximo ? proximo.id : null);
+        }
+        setVeiculoParaBaixa(null);
+        notificar(`Veículo ${registroBaixa.placa} excluído (${labelMotivoBaixa(registroBaixa.motivo)}).`);
+      },
+    });
   };
 
   const handleAbrirRelatorioDoDashboard = (codigo) => {
@@ -977,7 +1042,6 @@ export default function App() {
     return m ? `${m.nome} (CNH ${m.modalidadeCnh})` : `Motorista #${id}`;
   };
 
-  // Seletor de veículo reutilizável em todos os formulários de lançamento/edição
   const renderSeletorVeiculoLancamento = () => (
     <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>
       Veículo do lançamento
@@ -993,7 +1057,7 @@ export default function App() {
     </label>
   );
 
-  // Abastecimento CRUD (com troca de veículo)
+  // Abastecimento CRUD
   const lancarAbastecimentoDireto = (e) => {
     e.preventDefault();
     const alvoId = Number(veiculoIdLancamento || veiculoSelecionado?.id || veiculosEmpresa[0]?.id);
@@ -1029,16 +1093,22 @@ export default function App() {
     setValorAbast(String(a.valorTotal ?? 0));
   };
 
-  const excluirAbastecimento = (id) => {
-    setFrotaBase((prev) => ({
-      ...prev,
-      abastecimentos: prev.abastecimentos.filter((a) => Number(a.id) !== Number(id)),
-    }));
-    if (Number(abastEditandoId) === Number(id)) setAbastEditandoId(null);
-    notificar("Abastecimento excluído.");
+  const excluirAbastecimento = (a) => {
+    solicitarConfirmacaoExclusao({
+      titulo: "Confirmar exclusão de abastecimento",
+      descricao: `Deseja excluir o abastecimento de ${nomeDoVeiculo(a.veiculoId)} em ${a.data}?`,
+      aoConfirmar: () => {
+        setFrotaBase((prev) => ({
+          ...prev,
+          abastecimentos: prev.abastecimentos.filter((item) => Number(item.id) !== Number(a.id)),
+        }));
+        if (Number(abastEditandoId) === Number(a.id)) setAbastEditandoId(null);
+        notificar("Abastecimento excluído.");
+      },
+    });
   };
 
-  // Troca de óleo CRUD (com troca de veículo)
+  // Troca de óleo CRUD
   const lancarTrocaOleo = (e) => {
     e.preventDefault();
     const alvoId = Number(veiculoIdLancamento || veiculoSelecionado?.id || veiculosEmpresa[0]?.id);
@@ -1086,16 +1156,22 @@ export default function App() {
     setValorOleo(String(t.valorTotal ?? 0));
   };
 
-  const excluirTrocaOleo = (id) => {
-    setFrotaBase((prev) => ({
-      ...prev,
-      trocasOleo: (prev.trocasOleo || []).filter((t) => Number(t.id) !== Number(id)),
-    }));
-    if (Number(oleoEditandoId) === Number(id)) setOleoEditandoId(null);
-    notificar("Troca de óleo excluída.");
+  const excluirTrocaOleo = (t) => {
+    solicitarConfirmacaoExclusao({
+      titulo: "Confirmar exclusão de troca de óleo",
+      descricao: `Deseja excluir a troca de óleo de ${nomeDoVeiculo(t.veiculoId)}?`,
+      aoConfirmar: () => {
+        setFrotaBase((prev) => ({
+          ...prev,
+          trocasOleo: (prev.trocasOleo || []).filter((item) => Number(item.id) !== Number(t.id)),
+        }));
+        if (Number(oleoEditandoId) === Number(t.id)) setOleoEditandoId(null);
+        notificar("Troca de óleo excluída.");
+      },
+    });
   };
 
-  // Bateria, Pneu, Revisão, Encargo CRUD (com troca de veículo)
+  // Bateria, Pneu, Revisão, Encargo CRUD
   const lancarBateriaVeiculo = (e) => {
     e.preventDefault();
     const alvoEdicaoId = Number(veiculoIdLancamento || veiculoSelecionado?.id || veiculosEmpresa[0]?.id);
@@ -1135,10 +1211,16 @@ export default function App() {
     setValorBateria(String(b.valorTotal ?? 0));
   };
 
-  const excluirBateria = (id) => {
-    setFrotaBase((prev) => ({ ...prev, baterias: (prev.baterias || []).filter((b) => Number(b.id) !== Number(id)) }));
-    if (Number(bateriaEditandoId) === Number(id)) setBateriaEditandoId(null);
-    notificar("Registro de bateria excluído.");
+  const excluirBateria = (b) => {
+    solicitarConfirmacaoExclusao({
+      titulo: "Confirmar exclusão de bateria",
+      descricao: `Deseja excluir o registro de bateria de ${nomeDoVeiculo(b.veiculoId)}?`,
+      aoConfirmar: () => {
+        setFrotaBase((prev) => ({ ...prev, baterias: (prev.baterias || []).filter((item) => Number(item.id) !== Number(b.id)) }));
+        if (Number(bateriaEditandoId) === Number(b.id)) setBateriaEditandoId(null);
+        notificar("Registro de bateria excluído.");
+      },
+    });
   };
 
   const lancarPneuVeiculo = (e) => {
@@ -1182,10 +1264,16 @@ export default function App() {
     setValorPneu(String(p.valorTotal ?? 0));
   };
 
-  const excluirPneu = (id) => {
-    setFrotaBase((prev) => ({ ...prev, pneus: (prev.pneus || []).filter((p) => Number(p.id) !== Number(id)) }));
-    if (Number(pneuEditandoId) === Number(id)) setPneuEditandoId(null);
-    notificar("Registro de pneu excluído.");
+  const excluirPneu = (p) => {
+    solicitarConfirmacaoExclusao({
+      titulo: "Confirmar exclusão de pneu",
+      descricao: `Deseja excluir o registro de pneu de ${nomeDoVeiculo(p.veiculoId)}?`,
+      aoConfirmar: () => {
+        setFrotaBase((prev) => ({ ...prev, pneus: (prev.pneus || []).filter((item) => Number(item.id) !== Number(p.id)) }));
+        if (Number(pneuEditandoId) === Number(p.id)) setPneuEditandoId(null);
+        notificar("Registro de pneu excluído.");
+      },
+    });
   };
 
   const lancarRevisaoMaoObra = (e) => {
@@ -1236,10 +1324,16 @@ export default function App() {
     setValorPecasRevisao(String(Math.max(0, total - mao)));
   };
 
-  const excluirRevisao = (id) => {
-    setFrotaBase((prev) => ({ ...prev, manutencoes: prev.manutencoes.filter((m) => Number(m.id) !== Number(id)) }));
-    if (Number(revisaoEditandoId) === Number(id)) setRevisaoEditandoId(null);
-    notificar("Manutenção excluída.");
+  const excluirRevisao = (m) => {
+    solicitarConfirmacaoExclusao({
+      titulo: "Confirmar exclusão de manutenção",
+      descricao: `Deseja excluir a manutenção de ${nomeDoVeiculo(m.veiculoId)}?`,
+      aoConfirmar: () => {
+        setFrotaBase((prev) => ({ ...prev, manutencoes: prev.manutencoes.filter((item) => Number(item.id) !== Number(m.id)) }));
+        if (Number(revisaoEditandoId) === Number(m.id)) setRevisaoEditandoId(null);
+        notificar("Manutenção excluída.");
+      },
+    });
   };
 
   const lancarEncargoVeiculo = (e) => {
@@ -1282,13 +1376,19 @@ export default function App() {
     setValorEncargo(String(enc.valorTotal ?? 0));
   };
 
-  const excluirEncargo = (id) => {
-    setFrotaBase((prev) => ({ ...prev, encargosVeiculo: (prev.encargosVeiculo || []).filter((enc) => Number(enc.id) !== Number(id)) }));
-    if (Number(encargoEditandoId) === Number(id)) setEncargoEditandoId(null);
-    notificar("Encargo excluído.");
+  const excluirEncargo = (enc) => {
+    solicitarConfirmacaoExclusao({
+      titulo: "Confirmar exclusão de encargo",
+      descricao: `Deseja excluir ${enc.tipo} de ${nomeDoVeiculo(enc.veiculoId)}?`,
+      aoConfirmar: () => {
+        setFrotaBase((prev) => ({ ...prev, encargosVeiculo: (prev.encargosVeiculo || []).filter((item) => Number(item.id) !== Number(enc.id)) }));
+        if (Number(encargoEditandoId) === Number(enc.id)) setEncargoEditandoId(null);
+        notificar("Encargo excluído.");
+      },
+    });
   };
 
-  // Depreciação CRUD (com troca de veículo)
+  // Depreciação CRUD
   const lancarDepreciacaoVeiculo = (e) => {
     e.preventDefault();
     const valorBem = Number(valorBemDep || 0);
@@ -1334,10 +1434,72 @@ export default function App() {
     setAnosDecorridosDep(String(d.anos ?? 1));
   };
 
-  const excluirDepreciacao = (id) => {
-    setFrotaBase((prev) => ({ ...prev, depreciacoes: (prev.depreciacoes || []).filter((d) => Number(d.id) !== Number(id)) }));
-    if (Number(depEditandoId) === Number(id)) setDepEditandoId(null);
-    notificar("Depreciação excluída.");
+  const excluirDepreciacao = (d) => {
+    solicitarConfirmacaoExclusao({
+      titulo: "Confirmar exclusão de depreciação",
+      descricao: `Deseja excluir a depreciação de ${nomeDoVeiculo(d.veiculoId)}?`,
+      aoConfirmar: () => {
+        setFrotaBase((prev) => ({ ...prev, depreciacoes: (prev.depreciacoes || []).filter((item) => Number(item.id) !== Number(d.id)) }));
+        if (Number(depEditandoId) === Number(d.id)) setDepEditandoId(null);
+        notificar("Depreciação excluída.");
+      },
+    });
+  };
+
+  // Multas CRUD
+  const lancarMultaVeiculo = (e) => {
+    e.preventDefault();
+    const alvoId = Number(veiculoIdLancamento || veiculoSelecionado?.id || veiculosEmpresa[0]?.id);
+    if (!alvoId) return;
+    if (multaEditandoId !== null) {
+      setFrotaBase((prev) => ({
+        ...prev,
+        multas: (prev.multas || []).map((m) =>
+          Number(m.id) === Number(multaEditandoId)
+            ? {
+                ...m, veiculoId: alvoId, data: dataMulta, auto: autoMulta.trim() || "—",
+                descricao: descricaoMulta.trim() || "Infração de trânsito",
+                pontos: Number(pontosMulta || 0), valorTotal: Number(valorMulta || 0),
+              }
+            : m
+        ),
+      }));
+      setMultaEditandoId(null);
+      setVeiculoSelecionadoId(alvoId);
+      notificar(`Multa atualizada (${nomeDoVeiculo(alvoId)}).`);
+      return;
+    }
+    const nova = {
+      id: Date.now(), empresaId, veiculoId: alvoId, data: dataMulta,
+      auto: autoMulta.trim() || `AIT-${String(Date.now()).slice(-5)}`,
+      descricao: descricaoMulta.trim() || "Infração de trânsito",
+      pontos: Number(pontosMulta || 0), valorTotal: Number(valorMulta || 0),
+    };
+    setFrotaBase((prev) => ({ ...prev, multas: [nova, ...(prev.multas || [])] }));
+    setAutoMulta("");
+    notificar(`Multa lançada para ${nomeDoVeiculo(alvoId)}.`);
+  };
+
+  const editarMulta = (m) => {
+    setMultaEditandoId(m.id);
+    prepararVeiculoEdicao(m);
+    setDataMulta(m.data || "2026-12-26");
+    setAutoMulta(m.auto || "");
+    setDescricaoMulta(m.descricao || "");
+    setPontosMulta(String(m.pontos ?? 0));
+    setValorMulta(String(m.valorTotal ?? 0));
+  };
+
+  const excluirMulta = (m) => {
+    solicitarConfirmacaoExclusao({
+      titulo: "Confirmar exclusão de multa",
+      descricao: `Deseja excluir a multa ${m.auto} de ${nomeDoVeiculo(m.veiculoId)}?`,
+      aoConfirmar: () => {
+        setFrotaBase((prev) => ({ ...prev, multas: (prev.multas || []).filter((item) => Number(item.id) !== Number(m.id)) }));
+        if (Number(multaEditandoId) === Number(m.id)) setMultaEditandoId(null);
+        notificar("Multa excluída.");
+      },
+    });
   };
 
   const renderBarraFiltroVeiculos = () => (
@@ -1400,9 +1562,9 @@ export default function App() {
                 <tr key={a.id}>
                   <td><strong>{nomeDoVeiculo(a.veiculoId)}</strong></td><td>{a.data}</td><td>{a.tipo}</td><td>{a.quantidade}</td><td>{formatarMoeda(a.valorTotal, moeda, taxaEur)}</td>
                   <td>
-                    <div style={{ display: "flex", gap: 6 }}>
+                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                       <button type="button" className="btn-secondary" onClick={() => editarAbastecimento(a)}>✏️ Refazer / Trocar Carro</button>
-                      <button type="button" className="btn-secondary" style={{ color: "#b91c1c", borderColor: "#fecaca", background: "#fef2f2" }} onClick={() => excluirAbastecimento(a.id)}>🗑️ Excluir</button>
+                      <button type="button" className="btn-secondary" style={{ color: "#b91c1c", borderColor: "#fecaca", background: "#fef2f2" }} onClick={() => excluirAbastecimento(a)}>🗑️ Excluir</button>
                     </div>
                   </td>
                 </tr>
@@ -1425,16 +1587,13 @@ export default function App() {
           </div>
           <button type="button" className="btn-outline-sm" onClick={() => handleAbrirRelatorioDoDashboard("R09")}>Abrir R09</button>
         </div>
-
         {alertasOleoEmpresa.length > 0 && (
           <div style={{ marginBottom: 14, padding: 12, borderRadius: 10, background: "#fef2f2", border: "1px solid #fecaca", color: "#991b1b" }}>
             <strong>Alertas ativos de óleo ({alertasOleoEmpresa.length}):</strong>{" "}
             {alertasOleoEmpresa.map((a) => `${a.placa} — ${a.resumo}`).join(" | ")}
           </div>
         )}
-
         {renderBarraFiltroVeiculos()}
-
         <form onSubmit={lancarTrocaOleo} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12, marginBottom: 16 }}>
           {renderSeletorVeiculoLancamento()}
           <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Data da Troca<input type="date" value={dataOleo} onChange={(e) => setDataOleo(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
@@ -1448,7 +1607,6 @@ export default function App() {
             {oleoEditandoId && <button type="button" className="btn-secondary" onClick={() => setOleoEditandoId(null)}>Cancelar</button>}
           </div>
         </form>
-
         <div className="table-wrap">
           <table>
             <thead><tr><th>Veículo</th><th>Óleo</th><th>Venc. Data</th><th>Venc. KM</th><th>Alerta</th><th>Valor</th><th>Ações</th></tr></thead>
@@ -1466,9 +1624,9 @@ export default function App() {
                     <td><span className="status-pill" style={{ background: cor.bg, color: cor.fg }}>{alerta.resumo}</span></td>
                     <td>{formatarMoeda(t.valorTotal, moeda, taxaEur)}</td>
                     <td>
-                      <div style={{ display: "flex", gap: 6 }}>
+                      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                         <button type="button" className="btn-secondary" onClick={() => editarTrocaOleo(t)}>✏️ Refazer / Trocar Carro</button>
-                        <button type="button" className="btn-secondary" style={{ color: "#b91c1c", borderColor: "#fecaca", background: "#fef2f2" }} onClick={() => excluirTrocaOleo(t.id)}>🗑️ Excluir</button>
+                        <button type="button" className="btn-secondary" style={{ color: "#b91c1c", borderColor: "#fecaca", background: "#fef2f2" }} onClick={() => excluirTrocaOleo(t)}>🗑️ Excluir</button>
                       </div>
                     </td>
                   </tr>
@@ -1495,7 +1653,7 @@ export default function App() {
         <div className="dash-card-header">
           <div>
             <h2 style={{ margin: 0 }}>Depreciação da Frota {veiculoSelecionado ? `— ${veiculoSelecionado.placa}` : ""}</h2>
-            <p className="muted">Cálculo linear por vida útil, valor residual e histórico salvo por veículo.</p>
+            <p className="muted">Cálculo linear por vida útil, edição, exclusão e histórico salvo por veículo.</p>
           </div>
           <button type="button" className="btn-outline-sm" onClick={() => handleAbrirRelatorioDoDashboard("R12")}>Abrir R12</button>
         </div>
@@ -1526,9 +1684,9 @@ export default function App() {
                   <tr key={d.id}>
                     <td><strong>{nomeDoVeiculo(d.veiculoId)}</strong></td><td>{d.data}</td><td>{formatarMoeda(d.anual, moeda, taxaEur)}</td><td>{formatarMoeda(d.acumulada, moeda, taxaEur)}</td><td>{formatarMoeda(d.contabil, moeda, taxaEur)}</td>
                     <td>
-                      <div style={{ display: "flex", gap: 6 }}>
-                        <button type="button" className="btn-secondary" onClick={() => editarDepreciacao(d)}>✏️ Refazer / Trocar Carro</button>
-                        <button type="button" className="btn-secondary" style={{ color: "#b91c1c", borderColor: "#fecaca", background: "#fef2f2" }} onClick={() => excluirDepreciacao(d.id)}>🗑️ Excluir</button>
+                      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                        <button type="button" className="btn-secondary" onClick={() => editarDepreciacao(d)}>✏️ Editar / Trocar Carro</button>
+                        <button type="button" className="btn-secondary" style={{ color: "#b91c1c", borderColor: "#fecaca", background: "#fef2f2" }} onClick={() => excluirDepreciacao(d)}>🗑️ Excluir</button>
                       </div>
                     </td>
                   </tr>
@@ -1549,14 +1707,29 @@ export default function App() {
     const totalPneus = soma(pneusFiltrados);
     const totalBat = soma(bateriasFiltradas);
     const totalEnc = soma(encargosFiltrados);
-    const totalGeral = totalComb + totalOleo + totalManut + totalPneus + totalBat + totalEnc;
+    const totalMultas = soma(multasFiltradas);
+    const totalGeral = totalComb + totalOleo + totalManut + totalPneus + totalBat + totalEnc + totalMultas;
+
+    const linhasPorVeiculo = veiculosEmpresa.map((v) => {
+      const id = Number(v.id);
+      const daEmpresa = (lista) => lista.filter((x) => Number(x.empresaId) === Number(empresaId) && Number(x.veiculoId) === id);
+      const comb = soma(daEmpresa(frotaBase.abastecimentos));
+      const oleo = soma(daEmpresa(frotaBase.trocasOleo || []));
+      const manut = soma(daEmpresa(frotaBase.manutencoes));
+      const pneu = soma(daEmpresa(frotaBase.pneus || []));
+      const bat = soma(daEmpresa(frotaBase.baterias || []));
+      const enc = soma(daEmpresa(frotaBase.encargosVeiculo || []));
+      const multa = soma(daEmpresa(frotaBase.multas || []));
+      const total = comb + oleo + manut + pneu + bat + enc + multa;
+      return { id, placa: v.placa, modelo: v.modelo, comb, oleo, manut, pneu, bat, enc, multa, total };
+    });
 
     return (
       <section className="panel" style={{ marginBottom: 18 }}>
         <div className="dash-card-header">
           <div>
             <h2 style={{ margin: 0 }}>Despesas da Frota {veiculoSelecionado ? `— ${veiculoSelecionado.placa}` : ""}</h2>
-            <p className="muted">Consolidado de abastecimento, troca de óleo, manutenção, pneus, baterias, licenciamento, pedágio, seguro e IPVA.</p>
+            <p className="muted">Consolidado total e detalhamento por veículo (abastecimento, óleo, manutenção, pneus, baterias, encargos e multas).</p>
           </div>
           <div style={{ display: "flex", gap: 8 }}>
             <button type="button" className="btn-secondary" onClick={() => setModuloAtivo("manutencao")}>Ir para Manutenção</button>
@@ -1564,11 +1737,136 @@ export default function App() {
           </div>
         </div>
         {renderBarraFiltroVeiculos()}
-        <div className="metrics-grid">
+        <div className="metrics-grid" style={{ marginBottom: 16 }}>
           <div className="metric-card"><h3>Total Geral</h3><div className="big-value">{formatarMoeda(totalGeral, moeda, taxaEur)}</div></div>
           <div className="metric-card"><h3>Abastecimento</h3><div className="big-value">{formatarMoeda(totalComb, moeda, taxaEur)}</div></div>
           <div className="metric-card"><h3>Óleo, Manut. &amp; Pneus</h3><div className="big-value">{formatarMoeda(totalOleo + totalManut + totalPneus, moeda, taxaEur)}</div></div>
-          <div className="metric-card"><h3>Baterias &amp; Encargos</h3><div className="big-value">{formatarMoeda(totalBat + totalEnc, moeda, taxaEur)}</div></div>
+          <div className="metric-card"><h3>Baterias, Enc. &amp; Multas</h3><div className="big-value">{formatarMoeda(totalBat + totalEnc + totalMultas, moeda, taxaEur)}</div></div>
+        </div>
+        <h3 style={{ color: "var(--azul-marinho)", fontSize: "1rem", marginBottom: 8 }}>Detalhamento por Veículo</h3>
+        <div className="table-wrap">
+          <table>
+            <thead><tr><th>Veículo</th><th>Combustível</th><th>Óleo</th><th>Manutenção</th><th>Pneus</th><th>Baterias</th><th>Encargos</th><th>Multas</th><th>Total</th></tr></thead>
+            <tbody>
+              {linhasPorVeiculo.map((r) => (
+                <tr key={r.id}>
+                  <td><strong>{r.placa}</strong> — {r.modelo}</td>
+                  <td>{formatarMoeda(r.comb, moeda, taxaEur)}</td>
+                  <td>{formatarMoeda(r.oleo, moeda, taxaEur)}</td>
+                  <td>{formatarMoeda(r.manut, moeda, taxaEur)}</td>
+                  <td>{formatarMoeda(r.pneu, moeda, taxaEur)}</td>
+                  <td>{formatarMoeda(r.bat, moeda, taxaEur)}</td>
+                  <td>{formatarMoeda(r.enc, moeda, taxaEur)}</td>
+                  <td>{formatarMoeda(r.multa, moeda, taxaEur)}</td>
+                  <td><strong>{formatarMoeda(r.total, moeda, taxaEur)}</strong></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    );
+  };
+
+  const renderPainelMultas = () => {
+    const total = multasFiltradas.reduce((s, m) => s + Number(m.valorTotal || 0), 0);
+    return (
+      <section className="panel" style={{ marginBottom: 18 }}>
+        <div className="dash-card-header">
+          <div>
+            <h2 style={{ margin: 0 }}>Multas da Frota {veiculoSelecionado ? `— ${veiculoSelecionado.placa}` : ""}</h2>
+            <p className="muted">Selecione o veículo para lançar, editar ou excluir infrações.</p>
+          </div>
+          <button type="button" className="btn-outline-sm" onClick={() => handleAbrirRelatorioDoDashboard("R11")}>Abrir R11</button>
+        </div>
+        {renderBarraFiltroVeiculos()}
+        <form onSubmit={lancarMultaVeiculo} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12, marginBottom: 16 }}>
+          {renderSeletorVeiculoLancamento()}
+          <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Data<input type="date" value={dataMulta} onChange={(e) => setDataMulta(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
+          <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Auto / AIT<input type="text" value={autoMulta} onChange={(e) => setAutoMulta(e.target.value)} placeholder="Ex.: AIT-9021" style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
+          <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Descrição<input type="text" value={descricaoMulta} onChange={(e) => setDescricaoMulta(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
+          <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Pontos<input type="number" min="0" value={pontosMulta} onChange={(e) => setPontosMulta(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
+          <label style={{ display: "grid", gap: 4, fontSize: "0.86rem", fontWeight: 600 }}>Valor<input type="number" step="0.01" value={valorMulta} onChange={(e) => setValorMulta(e.target.value)} style={{ padding: 8, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
+          <div style={{ display: "flex", alignItems: "end", gap: 6 }}>
+            <button type="submit" className="btn-primary" style={{ flex: 1 }}>{multaEditandoId ? "Atualizar" : "Lançar Multa"}</button>
+            {multaEditandoId && <button type="button" className="btn-secondary" onClick={() => setMultaEditandoId(null)}>Cancelar</button>}
+          </div>
+        </form>
+        <p className="muted" style={{ marginBottom: 10 }}><strong>{multasFiltradas.length}</strong> multa(s) · Total: <strong>{formatarMoeda(total, moeda, taxaEur)}</strong></p>
+        <div className="table-wrap">
+          <table>
+            <thead><tr><th>Veículo</th><th>Data</th><th>Auto</th><th>Descrição</th><th>Pontos</th><th>Valor</th><th>Ações</th></tr></thead>
+            <tbody>
+              {multasFiltradas.length === 0 ? (
+                <tr><td colSpan={7} style={{ textAlign: "center", color: "var(--muted)" }}>Nenhuma multa lançada para o filtro.</td></tr>
+              ) : (
+                multasFiltradas.map((m) => (
+                  <tr key={m.id}>
+                    <td><strong>{nomeDoVeiculo(m.veiculoId)}</strong></td><td>{m.data}</td><td>{m.auto}</td><td>{m.descricao}</td><td>{m.pontos} pts</td><td>{formatarMoeda(m.valorTotal, moeda, taxaEur)}</td>
+                    <td>
+                      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                        <button type="button" className="btn-secondary" onClick={() => editarMulta(m)}>✏️ Editar / Trocar Carro</button>
+                        <button type="button" className="btn-secondary" style={{ color: "#b91c1c", borderColor: "#fecaca", background: "#fef2f2" }} onClick={() => excluirMulta(m)}>🗑️ Excluir</button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    );
+  };
+
+  const renderPainelCalendario = () => {
+    const eventos = [];
+    (frotaBase.trocasOleo || [])
+      .filter((t) => Number(t.empresaId) === Number(empresaId))
+      .forEach((t) => {
+        const v = mapaVeiculos[Number(t.veiculoId)];
+        const alerta = avaliarAlertaOleo(t, v?.kmAtual);
+        eventos.push({ id: `oleo-${t.id}`, veiculoId: t.veiculoId, data: alerta.dataVenc, tipo: "Troca de Óleo", detalhe: `${t.oleo} (${alerta.resumo})` });
+      });
+    (frotaBase.encargosVeiculo || [])
+      .filter((e) => Number(e.empresaId) === Number(empresaId))
+      .forEach((e) => {
+        eventos.push({ id: `enc-${e.id}`, veiculoId: e.veiculoId, data: e.vencimento || e.data, tipo: e.tipo, detalhe: e.provedor || "Vencimento" });
+      });
+    (frotaBase.solicitacoesViagem || [])
+      .filter((s) => Number(s.empresaId) === Number(empresaId))
+      .forEach((s) => {
+        eventos.push({ id: `sol-${s.id}`, veiculoId: s.veiculoId, data: s.dataSaida, tipo: `Solicitação (${s.status})`, detalhe: `${s.codigo} — ${s.destino}` });
+      });
+    const filtrados = eventos
+      .filter((ev) => (!veiculoSelecionadoId ? true : Number(ev.veiculoId) === Number(veiculoSelecionadoId)))
+      .sort((a, b) => String(a.data || "").localeCompare(String(b.data || "")));
+
+    return (
+      <section className="panel" style={{ marginBottom: 18 }}>
+        <div className="dash-card-header">
+          <div>
+            <h2 style={{ margin: 0 }}>Calendário de Revisões e Vistorias</h2>
+            <p className="muted">Agenda consolidada de vencimentos de óleo, encargos e saídas/vistorias.</p>
+          </div>
+          <button type="button" className="btn-outline-sm" onClick={() => handleAbrirRelatorioDoDashboard("R09")}>Abrir R09</button>
+        </div>
+        {renderBarraFiltroVeiculos()}
+        <div className="table-wrap">
+          <table>
+            <thead><tr><th>Data</th><th>Veículo</th><th>Evento</th><th>Detalhes</th></tr></thead>
+            <tbody>
+              {filtrados.length === 0 ? (
+                <tr><td colSpan={4} style={{ textAlign: "center", color: "var(--muted)" }}>Nenhum evento agendado para o filtro.</td></tr>
+              ) : (
+                filtrados.map((ev) => (
+                  <tr key={ev.id}>
+                    <td><strong>{ev.data || "—"}</strong></td><td>{nomeDoVeiculo(ev.veiculoId)}</td><td>{ev.tipo}</td><td>{ev.detalhe}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
         </div>
       </section>
     );
@@ -1661,7 +1959,7 @@ export default function App() {
         <div className="dash-card-header">
           <div>
             <h2 style={{ margin: 0 }}>Folha de Vistoria e Devolução {solAtual ? `— ${solAtual.codigo}` : ""}</h2>
-            <p className="muted no-print">KM de retorno e KM percorrido ficam em branco para preenchimento manual no recebimento.</p>
+            <p className="muted no-print">Se o veículo não foi usado, clique em <strong>Cancelar / Não Usado</strong> para liberar o carro.</p>
           </div>
           <div className="no-print" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button type="button" className="btn-secondary" onClick={() => window.print()}>Imprimir Folha</button>
@@ -1679,7 +1977,7 @@ export default function App() {
             <label style={{ display: "grid", gap: 4, fontSize: "0.88rem", fontWeight: 600 }}>KM de retorno<input type="number" value={kmRetornoForm} onChange={(e) => setKmRetornoForm(e.target.value)} style={{ padding: 9, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
             <label style={{ display: "grid", gap: 4, fontSize: "0.88rem", fontWeight: 600 }}>KM percorrido<input type="number" value={kmPercorridosForm} onChange={(e) => setKmPercorridosForm(e.target.value)} style={{ padding: 9, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
           </div>
-          <label style={{ display: "grid", gap: 4, fontSize: "0.88rem", fontWeight: 600, marginBottom: 14 }}>Ocorrências do trajeto<textarea rows={3} value={ocorrenciasForm} onChange={(e) => setOcorrenciasForm(e.target.value)} placeholder="Descreva avarias, atrasos, multas, barulhos ou intercorrências do trajeto..." style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)", fontFamily: "inherit" }} /></label>
+          <label style={{ display: "grid", gap: 4, fontSize: "0.88rem", fontWeight: 600, marginBottom: 14 }}>Ocorrências do trajeto<textarea rows={3} value={ocorrenciasForm} onChange={(e) => setOcorrenciasForm(e.target.value)} placeholder="Descreva avarias, atrasos, multas, cancelamento ou intercorrências..." style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)", fontFamily: "inherit" }} /></label>
           <h3 style={{ color: "var(--azul-marinho)", fontSize: "1rem", marginBottom: 8 }}>Checklist de Vistoria — Saída e Retorno</h3>
           <div className="table-wrap" style={{ marginBottom: 16 }}>
             <table>
@@ -1695,7 +1993,13 @@ export default function App() {
               </tbody>
             </table>
           </div>
-          <div style={{ display: "flex", justifyContent: "flex-end" }}><button type="submit" className="btn-primary">Confirmar Devolução e Vistoria</button></div>
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, flexWrap: "wrap" }}>
+            <button type="button" className="btn-secondary" onClick={cancelarSolicitacaoSemUso}>Cancelar / Não Usado</button>
+            {solAtual && (
+              <button type="button" className="btn-secondary" style={{ color: "#b91c1c", borderColor: "#fecaca", background: "#fef2f2" }} onClick={() => excluirSolicitacao(solAtual)}>🗑️ Excluir</button>
+            )}
+            <button type="submit" className="btn-primary">Confirmar Devolução e Vistoria</button>
+          </div>
         </form>
       </section>
     );
@@ -1709,7 +2013,7 @@ export default function App() {
         <div className="dash-card-header">
           <div>
             <h2 style={{ margin: 0 }}>Manutenção e Lançamentos — {resumoSelecao}</h2>
-            <p className="muted">Bateria, pneus, revisão com mão de obra, seguro, IPVA, licenciamento e pedágio — com troca de veículo e exclusão em todos.</p>
+            <p className="muted">Bateria, pneus, revisão com mão de obra, seguro, IPVA, licenciamento e pedágio — com troca de veículo e exclusão confirmada.</p>
           </div>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button type="button" className="btn-secondary" onClick={abrirCadastroVeiculo}>Cadastrar Veículo</button>
@@ -1830,25 +2134,25 @@ export default function App() {
               {manutencoesFiltradas.map((m) => (
                 <tr key={`man-${m.id}`}>
                   <td><strong>Manutenção</strong></td><td>{nomeDoVeiculo(m.veiculoId)}</td><td>{m.data}</td><td>{m.descricao}</td><td>{formatarMoeda(m.valorTotal, moeda, taxaEur)}</td>
-                  <td><div style={{ display: "flex", gap: 6 }}><button type="button" className="btn-secondary" onClick={() => editarRevisao(m)}>✏️ Refazer / Trocar Carro</button><button type="button" className="btn-secondary" style={{ color: "#b91c1c", borderColor: "#fecaca", background: "#fef2f2" }} onClick={() => excluirRevisao(m.id)}>🗑️ Excluir</button></div></td>
+                  <td><div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}><button type="button" className="btn-secondary" onClick={() => editarRevisao(m)}>✏️ Refazer / Trocar Carro</button><button type="button" className="btn-secondary" style={{ color: "#b91c1c", borderColor: "#fecaca", background: "#fef2f2" }} onClick={() => excluirRevisao(m)}>🗑️ Excluir</button></div></td>
                 </tr>
               ))}
               {pneusFiltrados.map((p) => (
                 <tr key={`pne-${p.id}`}>
                   <td><strong>Pneus</strong></td><td>{nomeDoVeiculo(p.veiculoId)}</td><td>{p.data}</td><td>{p.marca} · {p.medida} · {p.posicao}</td><td>{formatarMoeda(p.valorTotal, moeda, taxaEur)}</td>
-                  <td><div style={{ display: "flex", gap: 6 }}><button type="button" className="btn-secondary" onClick={() => editarPneu(p)}>✏️ Refazer / Trocar Carro</button><button type="button" className="btn-secondary" style={{ color: "#b91c1c", borderColor: "#fecaca", background: "#fef2f2" }} onClick={() => excluirPneu(p.id)}>🗑️ Excluir</button></div></td>
+                  <td><div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}><button type="button" className="btn-secondary" onClick={() => editarPneu(p)}>✏️ Refazer / Trocar Carro</button><button type="button" className="btn-secondary" style={{ color: "#b91c1c", borderColor: "#fecaca", background: "#fef2f2" }} onClick={() => excluirPneu(p)}>🗑️ Excluir</button></div></td>
                 </tr>
               ))}
               {bateriasFiltradas.map((b) => (
                 <tr key={`bat-${b.id}`}>
                   <td><strong>Bateria</strong></td><td>{nomeDoVeiculo(b.veiculoId)}</td><td>{b.data}</td><td>{b.marca} · {b.amperagem}</td><td>{formatarMoeda(b.valorTotal, moeda, taxaEur)}</td>
-                  <td><div style={{ display: "flex", gap: 6 }}><button type="button" className="btn-secondary" onClick={() => editarBateria(b)}>✏️ Refazer / Trocar Carro</button><button type="button" className="btn-secondary" style={{ color: "#b91c1c", borderColor: "#fecaca", background: "#fef2f2" }} onClick={() => excluirBateria(b.id)}>🗑️ Excluir</button></div></td>
+                  <td><div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}><button type="button" className="btn-secondary" onClick={() => editarBateria(b)}>✏️ Refazer / Trocar Carro</button><button type="button" className="btn-secondary" style={{ color: "#b91c1c", borderColor: "#fecaca", background: "#fef2f2" }} onClick={() => excluirBateria(b)}>🗑️ Excluir</button></div></td>
                 </tr>
               ))}
               {encargosFiltrados.map((enc) => (
                 <tr key={`enc-${enc.id}`}>
                   <td><strong>{enc.tipo}</strong></td><td>{nomeDoVeiculo(enc.veiculoId)}</td><td>{enc.vencimento || enc.data}</td><td>{enc.provedor}</td><td>{formatarMoeda(enc.valorTotal, moeda, taxaEur)}</td>
-                  <td><div style={{ display: "flex", gap: 6 }}><button type="button" className="btn-secondary" onClick={() => editarEncargo(enc)}>✏️ Refazer / Trocar Carro</button><button type="button" className="btn-secondary" style={{ color: "#b91c1c", borderColor: "#fecaca", background: "#fef2f2" }} onClick={() => excluirEncargo(enc.id)}>🗑️ Excluir</button></div></td>
+                  <td><div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}><button type="button" className="btn-secondary" onClick={() => editarEncargo(enc)}>✏️ Refazer / Trocar Carro</button><button type="button" className="btn-secondary" style={{ color: "#b91c1c", borderColor: "#fecaca", background: "#fef2f2" }} onClick={() => excluirEncargo(enc)}>🗑️ Excluir</button></div></td>
                 </tr>
               ))}
             </tbody>
@@ -1859,6 +2163,20 @@ export default function App() {
   };
 
   const renderConteudoModulo = () => {
+    if (moduloAtivo === "bi") {
+      return (
+        <DashboardBIInterativo
+          dadosFrota={frotaBase}
+          empresaId={empresaAtual.id}
+          empresaNome={empresaAtual.nome}
+          moeda={moeda}
+          taxaEur={taxaEur}
+          veiculoSelecionadoId={veiculoSelecionadoId}
+          onSelecionarVeiculo={(id) => setVeiculoSelecionadoId(id)}
+          onVoltarOperacao={() => setModuloAtivo("veiculos")}
+        />
+      );
+    }
     if (moduloAtivo === "combustivel") return renderPainelAbastecimento();
     if (moduloAtivo === "troca-oleo") return renderPainelTrocaOleo();
     if (moduloAtivo === "motoristas" || moduloAtivo === "solicitacoes") return renderPainelMotoristasESolicitacoes();
@@ -1866,6 +2184,8 @@ export default function App() {
     if (moduloAtivo === "manutencao") return renderPainelManutencaoCompleto();
     if (moduloAtivo === "despesas") return renderPainelDespesas();
     if (moduloAtivo === "depreciacao") return renderPainelDepreciacao();
+    if (moduloAtivo === "multas") return renderPainelMultas();
+    if (moduloAtivo === "calendario") return renderPainelCalendario();
 
     if (moduloAtivo === "pneus") {
       const total = pneusFiltrados.reduce((s, p) => s + Number(p.valorTotal || 0), 0);
@@ -1874,7 +2194,7 @@ export default function App() {
           <div className="dash-card-header"><h2>Pneus Trocados {veiculoSelecionado ? `— ${veiculoSelecionado.placa}` : ""}</h2><button type="button" className="btn-outline-sm" onClick={() => handleAbrirRelatorioDoDashboard("R09")}>Abrir R09</button></div>
           {renderBarraFiltroVeiculos()}
           <p className="muted" style={{ marginBottom: 10 }}><strong>{pneusFiltrados.length}</strong> troca(s) · Total: <strong>{formatarMoeda(total, moeda, taxaEur)}</strong></p>
-          <div className="table-wrap"><table><thead><tr><th>Carro / Placa</th><th>Data</th><th>Posição</th><th>Marca / Medida</th><th>KM</th><th>Valor</th><th>Ações</th></tr></thead><tbody>{pneusFiltrados.map((p) => <tr key={p.id}><td><strong>{nomeDoVeiculo(p.veiculoId)}</strong></td><td>{p.data}</td><td>{p.posicao}</td><td>{p.marca} · {p.medida}</td><td>{Number(p.kmTroca || 0).toLocaleString("pt-BR")} km</td><td>{formatarMoeda(p.valorTotal, moeda, taxaEur)}</td><td><div style={{ display: "flex", gap: 6 }}><button type="button" className="btn-secondary" onClick={() => { editarPneu(p); setModuloAtivo("manutencao"); }}>✏️ Refazer / Trocar Carro</button><button type="button" className="btn-secondary" style={{ color: "#b91c1c", borderColor: "#fecaca", background: "#fef2f2" }} onClick={() => excluirPneu(p.id)}>🗑️ Excluir</button></div></td></tr>)}</tbody></table></div>
+          <div className="table-wrap"><table><thead><tr><th>Carro / Placa</th><th>Data</th><th>Posição</th><th>Marca / Medida</th><th>KM</th><th>Valor</th><th>Ações</th></tr></thead><tbody>{pneusFiltrados.map((p) => <tr key={p.id}><td><strong>{nomeDoVeiculo(p.veiculoId)}</strong></td><td>{p.data}</td><td>{p.posicao}</td><td>{p.marca} · {p.medida}</td><td>{Number(p.kmTroca || 0).toLocaleString("pt-BR")} km</td><td>{formatarMoeda(p.valorTotal, moeda, taxaEur)}</td><td><div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}><button type="button" className="btn-secondary" onClick={() => { editarPneu(p); setModuloAtivo("manutencao"); }}>✏️ Refazer / Trocar Carro</button><button type="button" className="btn-secondary" style={{ color: "#b91c1c", borderColor: "#fecaca", background: "#fef2f2" }} onClick={() => excluirPneu(p)}>🗑️ Excluir</button></div></td></tr>)}</tbody></table></div>
         </section>
       );
     }
@@ -2110,6 +2430,19 @@ export default function App() {
         {abaAtiva === "dashboard" && <DashboardBIInterativo dadosFrota={frotaBase} empresaId={empresaAtual.id} empresaNome={empresaAtual.nome} moeda={moeda} taxaEur={taxaEur} veiculoSelecionadoId={veiculoSelecionadoId} onSelecionarVeiculo={(id) => setVeiculoSelecionadoId(id)} onVoltarOperacao={() => setAbaAtiva("operacao")} />}
         {abaAtiva === "relatorios" && <RelatoriosCatalogoPanel codigoInicial={relatorioAtivo} moeda={moeda} empresaId={empresaAtual.id} dadosFrota={frotaBase} />}
       </main>
+
+      {confirmacaoExclusao && (
+        <div role="dialog" aria-modal="true" style={{ position: "fixed", inset: 0, background: "rgba(13, 27, 42, 0.72)", display: "grid", placeItems: "center", padding: 16, zIndex: 1100 }} onClick={() => setConfirmacaoExclusao(null)}>
+          <div className="panel" style={{ width: "100%", maxWidth: 420 }} onClick={(e) => e.stopPropagation()}>
+            <h2 style={{ margin: "0 0 8px", color: "#b91c1c" }}>{confirmacaoExclusao.titulo}</h2>
+            <p className="muted" style={{ marginBottom: 18 }}>{confirmacaoExclusao.descricao}</p>
+            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
+              <button type="button" className="btn-secondary" onClick={() => setConfirmacaoExclusao(null)}>Não, manter</button>
+              <button type="button" className="btn-primary" style={{ background: "#b91c1c", borderColor: "#991b1b" }} onClick={executarConfirmacaoExclusao}>Sim, excluir</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {modalUsuarioAberto && (
         <div role="dialog" aria-modal="true" style={{ position: "fixed", inset: 0, background: "rgba(13, 27, 42, 0.65)", display: "grid", placeItems: "center", padding: 16, zIndex: 999 }} onClick={() => setModalUsuarioAberto(false)}>
