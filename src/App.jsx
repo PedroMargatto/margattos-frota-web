@@ -1,9 +1,25 @@
 import React, { useEffect, useMemo, useState } from "react";
 import DashboardBIInterativo from "./components/DashboardBIInterativo";
 import RelatoriosCatalogoPanel from "./components/RelatoriosCatalogoPanel";
+import GestaoFuncionariosEmpresaPanel from "./components/GestaoFuncionariosEmpresaPanel";
+import PainelGestorSistema from "./components/PainelGestorSistema";
+import { SessaoProvider, useSessao } from "./auth/SessaoContext";
+import { PAPEIS, PLANOS_EMPRESA } from "./auth/permissoes";
+import {
+  enviarConviteAcessoEmpresa,
+  NIVEIS_ACESSO_EMPRESA,
+  podeGerenciarEquipe,
+  podeVerRelatorios,
+  validarAcessoEmpresa,
+} from "./auth/acessoRegras";
+import {
+  carregarEstadoSaasInicial,
+  salvarEstadoSaas,
+  validarCadastroVeiculoDaEmpresa,
+} from "./auth/SaasIntegracaoGuard";
 
-const EMPRESAS_PADRAO = [{ id: 10, nome: "Margatto's Transportes (#10)" }];
 const STORAGE_KEY_OPERACAO = "margatto_frotas_operacao_v1";
+const ENDPOINT_CONVITE_EMAIL = import.meta?.env?.VITE_CONVITE_EMAIL_URL || "";
 
 const PERFIS_USUARIO = [
   { id: "executor", label: "Executor / Operador do Sistema" },
@@ -95,11 +111,11 @@ const ACOES_OPERACAO = [
   { id: "despesas", label: "Despesas", relatorio: "R10" },
   { id: "disponibilidade", label: "Frota", relatorio: "R09" },
   { id: "depreciacao", label: "Depreciação", relatorio: "R12" },
-  { id: "relatorios", label: "Relatórios", relatorio: "R01" },
+  { id: "relatorios", label: "Relatórios", relatorio: "R01", exigeRelatorios: true },
 ];
 
 const MENU_LATERAL = [
-  { id: "bi", label: "BI Suite", relatorio: "R15", resumo: "Indicadores analíticos de consumo e eficiência por veículo." },
+  { id: "bi", label: "BI Suite", relatorio: "R15", exigeRelatorios: true, resumo: "Indicadores analíticos de consumo e eficiência por veículo." },
   { id: "veiculos", label: "Veículos", relatorio: "R01", resumo: "Cadastro, consulta, atualização e baixa/exclusão de veículos." },
   { id: "motoristas", label: "Motoristas", relatorio: "R01", resumo: "Cadastro, atualização, exclusão e validade da CNH." },
   { id: "solicitacoes", label: "Solicitações", relatorio: "R02", resumo: "Vínculo motorista-veículo e solicitações de saída." },
@@ -159,6 +175,25 @@ const FROTA_FALLBACK = {
     },
   ],
 };
+
+function normalizarEmpresasSaas(lista) {
+  const base = Array.isArray(lista) && lista.length > 0
+    ? lista
+    : [{ id: 10, nome: "Margatto's Transportes (#10)", planoCodigo: "NIVEL_4", status: "ATIVA" }];
+
+  return base.map((emp) => {
+    const nivelInferido =
+      Number(emp.nivel) ||
+      (emp.planoCodigo === "NIVEL_1" ? 1 : emp.planoCodigo === "NIVEL_2" ? 2 : 3);
+    return {
+      ...emp,
+      email: emp.email || "diretor@margatto.com.br",
+      nivel: [1, 2, 3].includes(nivelInferido) ? nivelInferido : 3,
+      nivelAtivo: emp.nivelAtivo !== undefined ? Boolean(emp.nivelAtivo) : emp.status !== "SUSPENSA",
+      convite: emp.convite || null,
+    };
+  });
+}
 
 function criarChecklistVazio() {
   return CHECKLIST_ITENS.reduce((acc, item) => {
@@ -246,18 +281,34 @@ function statusCnh(validade) {
   return { texto: "Válida", vencida: false };
 }
 
-export default function App() {
+function mapearPerfilParaPapelSaas(perfil) {
+  if (perfil === "diretor") return PAPEIS.DIRETOR;
+  if (perfil === "gerente") return PAPEIS.GERENTE;
+  return PAPEIS.EXECUTOR;
+}
+
+function AppConteudo() {
+  const { usuario, isSuperAdmin, entrar, sair, empresaEfetiva } = useSessao();
+
+  const [saasState, setSaasState] = useState(() => {
+    const inicial = carregarEstadoSaasInicial();
+    return { ...inicial, empresas: normalizarEmpresasSaas(inicial.empresas) };
+  });
   const [logado, setLogado] = useState(false);
   const [modalLoginAberto, setModalLoginAberto] = useState(false);
   const [destinoPosLogin, setDestinoPosLogin] = useState({ modulo: "veiculos", aba: "operacao" });
-  const [usuarioLogin, setUsuarioLogin] = useState("diretor@margatto.com.br");
+  const [usuarioLogin, setUsuarioLogin] = useState("gestor@margatto.com.br");
   const [senhaLogin, setSenhaLogin] = useState("••••••••");
-  const [perfilLogado, setPerfilLogado] = useState("diretor");
+  const [perfilLogado, setPerfilLogado] = useState("super_admin");
   const [erroLogin, setErroLogin] = useState("");
   const [abaDemo, setAbaDemo] = useState("visao");
 
-  const [empresas] = useState(EMPRESAS_PADRAO);
-  const [empresaId, setEmpresaId] = useState(EMPRESAS_PADRAO[0].id);
+  const empresasDisponiveis = useMemo(
+    () => normalizarEmpresasSaas(saasState.empresas),
+    [saasState.empresas]
+  );
+
+  const [empresaId, setEmpresaId] = useState(empresasDisponiveis[0]?.id ?? 10);
   const [moeda, setMoeda] = useState("BRL");
   const [taxaEur] = useState(0.16);
   const [abaAtiva, setAbaAtiva] = useState("operacao");
@@ -271,10 +322,8 @@ export default function App() {
   const [buscaVeiculoConsulta, setBuscaVeiculoConsulta] = useState("");
   const [buscaMotoristaConsulta, setBuscaMotoristaConsulta] = useState("");
 
-  // Modal de confirmação obrigatório para excluir
   const [confirmacaoExclusao, setConfirmacaoExclusao] = useState(null);
 
-  // Usuários
   const [usuarios, setUsuarios] = useState(USUARIOS_INICIAIS);
   const [modalUsuarioAberto, setModalUsuarioAberto] = useState(false);
   const [usuarioEditandoId, setUsuarioEditandoId] = useState(null);
@@ -282,7 +331,6 @@ export default function App() {
   const [novoUsuarioEmail, setNovoUsuarioEmail] = useState("");
   const [novoUsuarioPerfil, setNovoUsuarioPerfil] = useState("executor");
 
-  // Veículos
   const [modalCadastroVeiculoAberto, setModalCadastroVeiculoAberto] = useState(false);
   const [veiculoEditandoId, setVeiculoEditandoId] = useState(null);
   const [novaPlaca, setNovaPlaca] = useState("");
@@ -291,7 +339,6 @@ export default function App() {
   const [novoKmAtual, setNovoKmAtual] = useState("0");
   const [novaRevisaoPendente, setNovaRevisaoPendente] = useState(false);
 
-  // Motoristas
   const [modalMotoristaAberto, setModalMotoristaAberto] = useState(false);
   const [motoristaEditandoId, setMotoristaEditandoId] = useState(null);
   const [nomeMotorista, setNomeMotorista] = useState("");
@@ -300,7 +347,6 @@ export default function App() {
   const [validadeCnh, setValidadeCnh] = useState("2028-12-31");
   const [telefoneMotorista, setTelefoneMotorista] = useState("");
 
-  // Solicitações
   const [modalSolicitacaoAberto, setModalSolicitacaoAberto] = useState(false);
   const [solicitacaoEditandoId, setSolicitacaoEditandoId] = useState(null);
   const [solMotoristaId, setSolMotoristaId] = useState(1);
@@ -309,7 +355,6 @@ export default function App() {
   const [solDataSaida, setSolDataSaida] = useState("2026-12-26");
   const [solKmSaida, setSolKmSaida] = useState("99430");
 
-  // Devolução / Vistoria
   const [solicitacaoDevolucaoId, setSolicitacaoDevolucaoId] = useState(101);
   const [vistoriaMotoristaId, setVistoriaMotoristaId] = useState(1);
   const [vistoriaVeiculoId, setVistoriaVeiculoId] = useState(1);
@@ -320,20 +365,17 @@ export default function App() {
   const [checklistSaidaForm, setChecklistSaidaForm] = useState(criarChecklistVazio);
   const [checklistRetornoForm, setChecklistRetornoForm] = useState(criarChecklistVazio);
 
-  // Baixa de veículo
   const [veiculoParaBaixa, setVeiculoParaBaixa] = useState(null);
   const [motivoBaixa, setMotivoBaixa] = useState("VENDA");
   const [dataBaixa, setDataBaixa] = useState("2026-12-26");
   const [observacaoBaixa, setObservacaoBaixa] = useState("");
 
-  // Abastecimento
   const [abastEditandoId, setAbastEditandoId] = useState(null);
   const [dataAbast, setDataAbast] = useState("2026-12-26");
   const [tipoAbast, setTipoAbast] = useState("DIESEL");
   const [qtdAbast, setQtdAbast] = useState("100");
   const [valorAbast, setValorAbast] = useState("610");
 
-  // Troca de Óleo
   const [oleoEditandoId, setOleoEditandoId] = useState(null);
   const [dataOleo, setDataOleo] = useState("2026-12-26");
   const [kmOleo, setKmOleo] = useState("");
@@ -342,7 +384,6 @@ export default function App() {
   const [tipoOleo, setTipoOleo] = useState("15W40 Sintético");
   const [valorOleo, setValorOleo] = useState("890");
 
-  // Manutenção
   const [abaManutencao, setAbaManutencao] = useState("lancamentos");
   const [buscaVeiculoManutencao, setBuscaVeiculoManutencao] = useState("");
   const [veiculosMarcadosIds, setVeiculosMarcadosIds] = useState([1]);
@@ -371,14 +412,12 @@ export default function App() {
   const [vencimentoEncargo, setVencimentoEncargo] = useState("2027-06-30");
   const [valorEncargo, setValorEncargo] = useState("4800");
 
-  // Depreciação
   const [depEditandoId, setDepEditandoId] = useState(null);
   const [valorBemDep, setValorBemDep] = useState("450000");
   const [valorResidualDep, setValorResidualDep] = useState("90000");
   const [vidaUtilAnosDep, setVidaUtilAnosDep] = useState("5");
   const [anosDecorridosDep, setAnosDecorridosDep] = useState("1");
 
-  // Multas
   const [multaEditandoId, setMultaEditandoId] = useState(null);
   const [dataMulta, setDataMulta] = useState("2026-12-26");
   const [autoMulta, setAutoMulta] = useState("");
@@ -386,12 +425,14 @@ export default function App() {
   const [pontosMulta, setPontosMulta] = useState("5");
   const [valorMulta, setValorMulta] = useState("195.23");
 
-  const podeCadastrarUsuario = perfilLogado === "gerente" || perfilLogado === "diretor";
+  const papelAtual = isSuperAdmin ? PAPEIS.SUPER_ADMIN : mapearPerfilParaPapelSaas(perfilLogado);
+  const podeRelatorios = podeVerRelatorios(papelAtual);
+  const podeEquipe = podeGerenciarEquipe(papelAtual);
 
   const notificar = (texto) => {
     setMensagemToast(texto);
     window.clearTimeout(window.__margattoToastTimer);
-    window.__margattoToastTimer = window.setTimeout(() => setMensagemToast(""), 3600);
+    window.__margattoToastTimer = window.setTimeout(() => setMensagemToast(""), 4200);
   };
 
   const solicitarConfirmacaoExclusao = ({ titulo, descricao, aoConfirmar }) => {
@@ -403,6 +444,40 @@ export default function App() {
     confirmacaoExclusao.aoConfirmar();
     setConfirmacaoExclusao(null);
   };
+
+  useEffect(() => {
+    salvarEstadoSaas(saasState);
+  }, [saasState]);
+
+  const empresaEfetivaId = useMemo(() => {
+    const fallbackId = empresasDisponiveis[0]?.id ?? 10;
+    const resolvida = empresaEfetiva(empresaId);
+    return resolvida ?? fallbackId;
+  }, [empresaEfetiva, empresaId, empresasDisponiveis]);
+
+  useEffect(() => {
+    if (!isSuperAdmin && usuario?.empresaId && Number(empresaId) !== Number(usuario.empresaId)) {
+      setEmpresaId(Number(usuario.empresaId));
+    }
+  }, [isSuperAdmin, usuario, empresaId]);
+
+  // Guarda estrita: Executor nunca permanece em Dashboard, Relatórios ou BI Suite
+  useEffect(() => {
+    if (!podeRelatorios) {
+      if (abaAtiva === "dashboard" || abaAtiva === "relatorios") {
+        setAbaAtiva("operacao");
+      }
+      if (moduloAtivo === "bi" || moduloAtivo === "relatorios") {
+        setModuloAtivo("veiculos");
+      }
+    }
+    if (!podeEquipe && abaAtiva === "equipe") {
+      setAbaAtiva("operacao");
+    }
+    if (!isSuperAdmin && abaAtiva === "saas") {
+      setAbaAtiva("operacao");
+    }
+  }, [podeRelatorios, podeEquipe, isSuperAdmin, abaAtiva, moduloAtivo]);
 
   useEffect(() => {
     let ativo = true;
@@ -447,18 +522,42 @@ export default function App() {
   }, [frotaBase, usuarios]);
 
   const empresaAtual = useMemo(
-    () => empresas.find((e) => Number(e.id) === Number(empresaId)) || empresas[0],
-    [empresas, empresaId]
+    () =>
+      empresasDisponiveis.find((e) => Number(e.id) === Number(empresaEfetivaId)) || {
+        id: empresaEfetivaId,
+        nome: `Empresa #${empresaEfetivaId}`,
+        email: "diretor@margatto.com.br",
+        nivel: 1,
+        nivelAtivo: true,
+        planoCodigo: "NIVEL_1",
+        status: "ATIVA",
+      },
+    [empresasDisponiveis, empresaEfetivaId]
+  );
+
+  const planoEmpresaAtual = useMemo(
+    () => NIVEIS_ACESSO_EMPRESA[empresaAtual.nivel] || PLANOS_EMPRESA[empresaAtual.planoCodigo] || PLANOS_EMPRESA.NIVEL_1,
+    [empresaAtual.nivel, empresaAtual.planoCodigo]
+  );
+
+  const acoesOperacaoVisiveis = useMemo(
+    () => ACOES_OPERACAO.filter((a) => (!a.exigeRelatorios ? true : podeRelatorios)),
+    [podeRelatorios]
+  );
+
+  const menuLateralVisivel = useMemo(
+    () => MENU_LATERAL.filter((m) => (!m.exigeRelatorios ? true : podeRelatorios)),
+    [podeRelatorios]
   );
 
   const moduloMeta = useMemo(
-    () => MENU_LATERAL.find((m) => m.id === moduloAtivo) || MENU_LATERAL[0],
-    [moduloAtivo]
+    () => menuLateralVisivel.find((m) => m.id === moduloAtivo) || menuLateralVisivel[0] || MENU_LATERAL[1],
+    [menuLateralVisivel, moduloAtivo]
   );
 
   const veiculosEmpresa = useMemo(
-    () => frotaBase.veiculos.filter((v) => Number(v.empresaId) === Number(empresaId)),
-    [frotaBase.veiculos, empresaId]
+    () => frotaBase.veiculos.filter((v) => Number(v.empresaId) === Number(empresaEfetivaId)),
+    [frotaBase.veiculos, empresaEfetivaId]
   );
 
   const veiculosConsultaFiltrados = useMemo(() => {
@@ -473,8 +572,8 @@ export default function App() {
   }, [veiculosEmpresa, buscaVeiculoConsulta]);
 
   const motoristasEmpresa = useMemo(
-    () => (frotaBase.motoristas || []).filter((m) => Number(m.empresaId) === Number(empresaId)),
-    [frotaBase.motoristas, empresaId]
+    () => (frotaBase.motoristas || []).filter((m) => Number(m.empresaId) === Number(empresaEfetivaId)),
+    [frotaBase.motoristas, empresaEfetivaId]
   );
 
   const motoristasConsultaFiltrados = useMemo(() => {
@@ -490,13 +589,13 @@ export default function App() {
   }, [motoristasEmpresa, buscaMotoristaConsulta]);
 
   const solicitacoesEmpresa = useMemo(
-    () => (frotaBase.solicitacoesViagem || []).filter((s) => Number(s.empresaId) === Number(empresaId)),
-    [frotaBase.solicitacoesViagem, empresaId]
+    () => (frotaBase.solicitacoesViagem || []).filter((s) => Number(s.empresaId) === Number(empresaEfetivaId)),
+    [frotaBase.solicitacoesViagem, empresaEfetivaId]
   );
 
   const baixasEmpresa = useMemo(
-    () => (frotaBase.baixasVeiculos || []).filter((b) => Number(b.empresaId) === Number(empresaId)),
-    [frotaBase.baixasVeiculos, empresaId]
+    () => (frotaBase.baixasVeiculos || []).filter((b) => Number(b.empresaId) === Number(empresaEfetivaId)),
+    [frotaBase.baixasVeiculos, empresaEfetivaId]
   );
 
   const mapaVeiculos = useMemo(() => {
@@ -566,31 +665,31 @@ export default function App() {
   const limparMarcacaoVeiculos = () => setVeiculosMarcadosIds([]);
 
   const filtrarPorVeiculo = (lista) => {
-    const daEmpresa = lista.filter((item) => Number(item.empresaId) === Number(empresaId));
+    const daEmpresa = lista.filter((item) => Number(item.empresaId) === Number(empresaEfetivaId));
     if (!veiculoSelecionadoId) return daEmpresa;
     return daEmpresa.filter((item) => Number(item.veiculoId) === Number(veiculoSelecionadoId));
   };
 
-  const abastecimentosFiltrados = useMemo(() => filtrarPorVeiculo(frotaBase.abastecimentos), [frotaBase.abastecimentos, empresaId, veiculoSelecionadoId]);
-  const trocasOleoFiltradas = useMemo(() => filtrarPorVeiculo(frotaBase.trocasOleo || []), [frotaBase.trocasOleo, empresaId, veiculoSelecionadoId]);
-  const manutencoesFiltradas = useMemo(() => filtrarPorVeiculo(frotaBase.manutencoes), [frotaBase.manutencoes, empresaId, veiculoSelecionadoId]);
-  const pneusFiltrados = useMemo(() => filtrarPorVeiculo(frotaBase.pneus || []), [frotaBase.pneus, empresaId, veiculoSelecionadoId]);
-  const bateriasFiltradas = useMemo(() => filtrarPorVeiculo(frotaBase.baterias || []), [frotaBase.baterias, empresaId, veiculoSelecionadoId]);
-  const encargosFiltrados = useMemo(() => filtrarPorVeiculo(frotaBase.encargosVeiculo || []), [frotaBase.encargosVeiculo, empresaId, veiculoSelecionadoId]);
-  const depreciacoesFiltradas = useMemo(() => filtrarPorVeiculo(frotaBase.depreciacoes || []), [frotaBase.depreciacoes, empresaId, veiculoSelecionadoId]);
-  const multasFiltradas = useMemo(() => filtrarPorVeiculo(frotaBase.multas || []), [frotaBase.multas, empresaId, veiculoSelecionadoId]);
-  const usuariosEmpresa = useMemo(() => usuarios.filter((u) => Number(u.empresaId) === Number(empresaId)), [usuarios, empresaId]);
+  const abastecimentosFiltrados = useMemo(() => filtrarPorVeiculo(frotaBase.abastecimentos), [frotaBase.abastecimentos, empresaEfetivaId, veiculoSelecionadoId]);
+  const trocasOleoFiltradas = useMemo(() => filtrarPorVeiculo(frotaBase.trocasOleo || []), [frotaBase.trocasOleo, empresaEfetivaId, veiculoSelecionadoId]);
+  const manutencoesFiltradas = useMemo(() => filtrarPorVeiculo(frotaBase.manutencoes), [frotaBase.manutencoes, empresaEfetivaId, veiculoSelecionadoId]);
+  const pneusFiltrados = useMemo(() => filtrarPorVeiculo(frotaBase.pneus || []), [frotaBase.pneus, empresaEfetivaId, veiculoSelecionadoId]);
+  const bateriasFiltradas = useMemo(() => filtrarPorVeiculo(frotaBase.baterias || []), [frotaBase.baterias, empresaEfetivaId, veiculoSelecionadoId]);
+  const encargosFiltrados = useMemo(() => filtrarPorVeiculo(frotaBase.encargosVeiculo || []), [frotaBase.encargosVeiculo, empresaEfetivaId, veiculoSelecionadoId]);
+  const depreciacoesFiltradas = useMemo(() => filtrarPorVeiculo(frotaBase.depreciacoes || []), [frotaBase.depreciacoes, empresaEfetivaId, veiculoSelecionadoId]);
+  const multasFiltradas = useMemo(() => filtrarPorVeiculo(frotaBase.multas || []), [frotaBase.multas, empresaEfetivaId, veiculoSelecionadoId]);
+  const usuariosEmpresa = useMemo(() => usuarios.filter((u) => Number(u.empresaId) === Number(empresaEfetivaId)), [usuarios, empresaEfetivaId]);
 
   const alertasOleoEmpresa = useMemo(() => {
     return (frotaBase.trocasOleo || [])
-      .filter((t) => Number(t.empresaId) === Number(empresaId))
+      .filter((t) => Number(t.empresaId) === Number(empresaEfetivaId))
       .map((t) => {
         const v = mapaVeiculos[Number(t.veiculoId)];
         const alerta = avaliarAlertaOleo(t, v?.kmAtual);
         return { ...t, placa: v?.placa || `#${t.veiculoId}`, ...alerta };
       })
       .filter((item) => item.nivel !== "OK");
-  }, [frotaBase.trocasOleo, empresaId, mapaVeiculos]);
+  }, [frotaBase.trocasOleo, empresaEfetivaId, mapaVeiculos]);
 
   const solicitarAcessoSistema = (moduloInicial = "veiculos", abaInicial = "operacao") => {
     setDestinoPosLogin({ modulo: moduloInicial, aba: abaInicial });
@@ -604,15 +703,59 @@ export default function App() {
       setErroLogin("Informe e-mail/usuário e senha para entrar.");
       return;
     }
-    setModuloAtivo(destinoPosLogin.modulo);
-    setAbaAtiva(destinoPosLogin.aba);
+    const emailNorm = usuarioLogin.trim().toLowerCase();
+    const isGestorSaas = perfilLogado === "super_admin" || emailNorm === "gestor@margatto.com.br";
+
+    if (isGestorSaas) {
+      entrar({
+        id: "super-admin",
+        nome: "Gestor do Sistema",
+        email: emailNorm,
+        papel: PAPEIS.SUPER_ADMIN,
+        empresaId: null,
+      });
+      setAbaAtiva("saas");
+    } else {
+      const empId = Number(empresaId || empresasDisponiveis[0]?.id || 10);
+      const empAlvo = empresasDisponiveis.find((emp) => Number(emp.id) === empId);
+      const validacao = validarAcessoEmpresa(empAlvo);
+      if (!validacao.ok) {
+        setErroLogin(validacao.motivo);
+        return;
+      }
+
+      const papelSaas = mapearPerfilParaPapelSaas(perfilLogado);
+      entrar({
+        id: `user-${perfilLogado}`,
+        nome: usuarioLogin.trim(),
+        email: emailNorm,
+        papel: papelSaas,
+        empresaId: empId,
+      });
+      setEmpresaId(empId);
+
+      const podeRelLogin = podeVerRelatorios(papelSaas);
+      const abaDestino = !podeRelLogin && (destinoPosLogin.aba === "relatorios" || destinoPosLogin.aba === "dashboard")
+        ? "operacao"
+        : destinoPosLogin.aba;
+      const moduloDestino = !podeRelLogin && destinoPosLogin.modulo === "bi" ? "veiculos" : destinoPosLogin.modulo;
+
+      setModuloAtivo(moduloDestino);
+      setAbaAtiva(abaDestino);
+    }
+
     setModalLoginAberto(false);
     setLogado(true);
     window.scrollTo({ top: 0, behavior: "smooth" });
-    notificar(`Sessão iniciada como ${labelPerfil(perfilLogado)}.`);
+    notificar(
+      isGestorSaas
+        ? "Sessão iniciada como Gestor do Sistema (SUPER_ADMIN)."
+        : `Sessão iniciada como ${labelPerfil(perfilLogado)} na empresa #${empresaId}.`
+    );
   };
 
   const sairParaHome = () => {
+    sair();
     setLogado(false);
     setModalLoginAberto(false);
     setModalUsuarioAberto(false);
@@ -624,9 +767,109 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  // Usuários
+  // Gestor do Sistema: cadastrar empresa, ligar nível 1/2/3, enviar convite por e-mail
+  const handleCadastrarEmpresaSistema = (novaEmpresa) => {
+    if (!isSuperAdmin) return;
+    const nivel = [1, 2, 3].includes(Number(novaEmpresa.nivel)) ? Number(novaEmpresa.nivel) : 1;
+    const planoCodigo = `NIVEL_${nivel}`;
+    const registro = {
+      ...novaEmpresa,
+      nivel,
+      planoCodigo,
+      limiteVeiculos: NIVEIS_ACESSO_EMPRESA[nivel].limiteVeiculos,
+      nivelAtivo: false,
+      status: "ATIVA",
+      convite: null,
+    };
+    setSaasState((prev) => ({
+      ...prev,
+      empresas: [registro, ...normalizarEmpresasSaas(prev.empresas)],
+    }));
+    setEmpresaId(registro.id);
+    notificar(`Empresa "${registro.nome}" cadastrada no Nível ${nivel}. Ligue o nível para enviar o acesso.`);
+  };
+
+  const handleLigarNivelEmpresaSistema = (idEmp, novoNivel, nivelAtivo) => {
+    if (!isSuperAdmin) return;
+    const nivel = [1, 2, 3].includes(Number(novoNivel)) ? Number(novoNivel) : 1;
+    const planoCodigo = `NIVEL_${nivel}`;
+    setSaasState((prev) => ({
+      ...prev,
+      empresas: normalizarEmpresasSaas(prev.empresas).map((emp) =>
+        Number(emp.id) === Number(idEmp)
+          ? {
+              ...emp,
+              nivel,
+              planoCodigo,
+              limiteVeiculos: NIVEIS_ACESSO_EMPRESA[nivel].limiteVeiculos,
+              nivelAtivo: Boolean(nivelAtivo),
+              ativadoEm: nivelAtivo ? new Date().toISOString() : emp.ativadoEm,
+            }
+          : emp
+      ),
+    }));
+    notificar(
+      nivelAtivo
+        ? `Nível ${nivel} LIGADO para a empresa #${idEmp}.`
+        : `Nível de acesso DESLIGADO para a empresa #${idEmp}.`
+    );
+  };
+
+  const handleEnviarAcessoEmailSistema = async (empresaAlvo) => {
+    if (!isSuperAdmin || !empresaAlvo) return;
+    if (!empresaAlvo.nivelAtivo) {
+      notificar("Ligue o nível de acesso (1, 2 ou 3) antes de enviar o acesso por e-mail.");
+      return;
+    }
+    try {
+      const convite = await enviarConviteAcessoEmpresa({
+        empresa: empresaAlvo,
+        endpointEmail: ENDPOINT_CONVITE_EMAIL,
+      });
+      setSaasState((prev) => ({
+        ...prev,
+        empresas: normalizarEmpresasSaas(prev.empresas).map((emp) =>
+          Number(emp.id) === Number(empresaAlvo.id) ? { ...emp, convite } : emp
+        ),
+      }));
+      notificar(
+        ENDPOINT_CONVITE_EMAIL
+          ? `Acesso enviado para ${empresaAlvo.email} (${convite.token}).`
+          : `Convite ${convite.token} gerado para ${empresaAlvo.email} (sem endpoint de e-mail configurado).`
+      );
+    } catch (err) {
+      notificar(err?.message || "Falha ao enviar acesso por e-mail.");
+    }
+  };
+
+  const handleAdicionarFuncionarioSaas = (novoFunc) => {
+    if (!podeEquipe) return;
+    const papelFunc = novoFunc.papel === "GERENTE" ? "GERENTE" : "EXECUTOR";
+    setSaasState((prev) => ({
+      ...prev,
+      funcionarios: [
+        { ...novoFunc, papel: papelFunc, empresaId: Number(empresaEfetivaId) },
+        ...(prev.funcionarios || []),
+      ],
+    }));
+    notificar(`${novoFunc.nome} (${papelFunc}) adicionado à empresa #${empresaEfetivaId}.`);
+  };
+
+  const handleAlternarAtivoFuncionarioSaas = (funcId) => {
+    if (!podeEquipe) return;
+    setSaasState((prev) => ({
+      ...prev,
+      funcionarios: (prev.funcionarios || []).map((f) =>
+        Number(f.id) === Number(funcId) && Number(f.empresaId) === Number(empresaEfetivaId)
+          ? { ...f, ativo: f.ativo === false ? true : false }
+          : f
+      ),
+    }));
+  };
+
+  // Usuários da empresa (Diretor / Gerente)
   const abrirCadastroUsuario = () => {
-    if (!podeCadastrarUsuario) {
+    if (!podeEquipe) {
       notificar("Apenas Gerente e Diretor podem cadastrar ou alterar usuários.");
       return;
     }
@@ -638,7 +881,7 @@ export default function App() {
   };
 
   const abrirEditarUsuario = (u) => {
-    if (!podeCadastrarUsuario) {
+    if (!podeEquipe) {
       notificar("Apenas Gerente e Diretor podem atualizar usuários.");
       return;
     }
@@ -650,7 +893,7 @@ export default function App() {
   };
 
   const excluirUsuario = (u) => {
-    if (!podeCadastrarUsuario) {
+    if (!podeEquipe) {
       notificar("Apenas Gerente e Diretor podem excluir usuários.");
       return;
     }
@@ -670,7 +913,7 @@ export default function App() {
 
   const salvarNovoUsuario = (e) => {
     e.preventDefault();
-    if (!podeCadastrarUsuario || !novoUsuarioNome.trim() || !novoUsuarioEmail.trim()) return;
+    if (!podeEquipe || !novoUsuarioNome.trim() || !novoUsuarioEmail.trim()) return;
     if (usuarioEditandoId !== null) {
       setUsuarios((prev) =>
         prev.map((u) =>
@@ -684,14 +927,23 @@ export default function App() {
       notificar(`Usuário ${novoUsuarioNome.trim()} atualizado.`);
       return;
     }
-    const novo = { id: Date.now(), empresaId, nome: novoUsuarioNome.trim(), email: novoUsuarioEmail.trim(), perfil: novoUsuarioPerfil, ativo: true };
+    const novo = { id: Date.now(), empresaId: empresaEfetivaId, nome: novoUsuarioNome.trim(), email: novoUsuarioEmail.trim(), perfil: novoUsuarioPerfil, ativo: true };
     setUsuarios((prev) => [novo, ...prev]);
     setModalUsuarioAberto(false);
     notificar(`Usuário ${novo.nome} (${labelPerfil(novo.perfil)}) cadastrado.`);
   };
 
-  // Veículos
+  // Veículos (com trava de plano N1–N4 e status da empresa)
   const abrirCadastroVeiculo = () => {
+    const checagem = validarCadastroVeiculoDaEmpresa({
+      empresa: empresaAtual,
+      veiculos: frotaBase.veiculos,
+      empresaId: empresaEfetivaId,
+    });
+    if (!checagem.permitido) {
+      notificar(checagem.motivo);
+      return;
+    }
     setVeiculoEditandoId(null);
     setNovaPlaca("");
     setNovoModelo("");
@@ -729,7 +981,18 @@ export default function App() {
       notificar(`Veículo ${placaLimpa} atualizado.`);
       return;
     }
-    const novo = { id: Date.now(), empresaId, placa: placaLimpa, modelo: novoModelo.trim(), status: novoStatus, kmAtual: Number(novoKmAtual || 0), revisaoPendente: Boolean(novaRevisaoPendente) };
+
+    const checagem = validarCadastroVeiculoDaEmpresa({
+      empresa: empresaAtual,
+      veiculos: frotaBase.veiculos,
+      empresaId: empresaEfetivaId,
+    });
+    if (!checagem.permitido) {
+      notificar(checagem.motivo);
+      return;
+    }
+
+    const novo = { id: Date.now(), empresaId: empresaEfetivaId, placa: placaLimpa, modelo: novoModelo.trim(), status: novoStatus, kmAtual: Number(novoKmAtual || 0), revisaoPendente: Boolean(novaRevisaoPendente) };
     setFrotaBase((prev) => ({ ...prev, veiculos: [...prev.veiculos, novo] }));
     setVeiculoSelecionadoId(novo.id);
     setVeiculoIdLancamento(novo.id);
@@ -797,7 +1060,7 @@ export default function App() {
       notificar(`Motorista ${nomeMotorista.trim()} atualizado.`);
       return;
     }
-    const novo = { id: Date.now(), empresaId, nome: nomeMotorista.trim(), cnh: cnhMotorista.trim(), modalidadeCnh, validadeCnh, telefone: telefoneMotorista.trim() || "—", ativo: true };
+    const novo = { id: Date.now(), empresaId: empresaEfetivaId, nome: nomeMotorista.trim(), cnh: cnhMotorista.trim(), modalidadeCnh, validadeCnh, telefone: telefoneMotorista.trim() || "—", ativo: true };
     setFrotaBase((prev) => ({ ...prev, motoristas: [novo, ...(prev.motoristas || [])] }));
     setSolMotoristaId(novo.id);
     setNomeMotorista("");
@@ -868,7 +1131,7 @@ export default function App() {
     }
 
     const nova = {
-      id: Date.now(), empresaId, codigo: `SOL-${String(Date.now()).slice(-4)}`, motoristaId: mId, veiculoId: vId,
+      id: Date.now(), empresaId: empresaEfetivaId, codigo: `SOL-${String(Date.now()).slice(-4)}`, motoristaId: mId, veiculoId: vId,
       destino: solDestino.trim() || "Rota operacional", dataSaida: solDataSaida, kmSaida: kmSaidaNum,
       kmRetorno: null, kmPercorridos: null, ocorrencias: "", checklistSaida: criarChecklistVazio(),
       checklistRetorno: criarChecklistVazio(), status: "EM_CURSO", dataDevolucao: null,
@@ -942,7 +1205,7 @@ export default function App() {
       const listaAtual = prev.solicitacoesViagem || [];
       const existe = solAlvo && listaAtual.some((s) => Number(s.id) === Number(solAlvo.id));
       const atualizada = {
-        id: solAlvo?.id || Date.now(), empresaId, codigo: solAlvo?.codigo || `SOL-${String(Date.now()).slice(-4)}`,
+        id: solAlvo?.id || Date.now(), empresaId: empresaEfetivaId, codigo: solAlvo?.codigo || `SOL-${String(Date.now()).slice(-4)}`,
         motoristaId: mId, veiculoId: vId, destino: solAlvo?.destino || "Vistoria e devolução",
         dataSaida: solAlvo?.dataSaida || hoje, kmSaida: saidaNum, kmRetorno: retornoNum,
         kmPercorridos: percorridosNum, ocorrencias: ocorrenciasForm.trim(),
@@ -988,7 +1251,7 @@ export default function App() {
         setFrotaBase((prev) => ({ ...prev, veiculos: restantes, baixasVeiculos: [registroBaixa, ...(prev.baixasVeiculos || [])] }));
         setVeiculosMarcadosIds((prev) => prev.filter((id) => Number(id) !== idAlvo));
         if (Number(veiculoSelecionadoId) === idAlvo) {
-          const proximo = restantes.find((v) => Number(v.empresaId) === Number(empresaId));
+          const proximo = restantes.find((v) => Number(v.empresaId) === Number(empresaEfetivaId));
           setVeiculoSelecionadoId(proximo ? proximo.id : null);
           setVeiculoIdLancamento(proximo ? proximo.id : null);
         }
@@ -999,12 +1262,20 @@ export default function App() {
   };
 
   const handleAbrirRelatorioDoDashboard = (codigo) => {
+    if (!podeRelatorios) {
+      notificar("Acesso a relatórios bloqueado para o perfil Executor.");
+      return;
+    }
     setRelatorioAtivo(codigo || "R01");
     setAbaAtiva("relatorios");
   };
 
   const handleAcaoOperacao = (acao, event) => {
     event?.currentTarget?.blur?.();
+    if (acao.exigeRelatorios && !podeRelatorios) {
+      notificar("Acesso a relatórios bloqueado para o perfil Executor.");
+      return;
+    }
     if (acao.id === "veiculos") return abrirCadastroVeiculo();
     if (acao.id === "motoristas") return abrirCadastroMotorista();
     if (acao.id === "consultar-motoristas") {
@@ -1025,6 +1296,10 @@ export default function App() {
 
   const handleMenuLateral = (item, event) => {
     event?.currentTarget?.blur?.();
+    if (item.exigeRelatorios && !podeRelatorios) {
+      notificar("Acesso a BI e relatórios bloqueado para o perfil Executor.");
+      return;
+    }
     setModuloAtivo(item.id);
     setRelatorioAtivo(item.relatorio || "R01");
     setAbaAtiva("operacao");
@@ -1057,7 +1332,7 @@ export default function App() {
     </label>
   );
 
-  // Abastecimento CRUD
+  // CRUDs operacionais
   const lancarAbastecimentoDireto = (e) => {
     e.preventDefault();
     const alvoId = Number(veiculoIdLancamento || veiculoSelecionado?.id || veiculosEmpresa[0]?.id);
@@ -1077,7 +1352,7 @@ export default function App() {
       return;
     }
     const novo = {
-      id: Date.now(), empresaId, veiculoId: alvoId, data: dataAbast,
+      id: Date.now(), empresaId: empresaEfetivaId, veiculoId: alvoId, data: dataAbast,
       tipo: tipoAbast, quantidade: Number(qtdAbast || 0), valorTotal: Number(valorAbast || 0),
     };
     setFrotaBase((prev) => ({ ...prev, abastecimentos: [novo, ...prev.abastecimentos] }));
@@ -1108,7 +1383,6 @@ export default function App() {
     });
   };
 
-  // Troca de óleo CRUD
   const lancarTrocaOleo = (e) => {
     e.preventDefault();
     const alvoId = Number(veiculoIdLancamento || veiculoSelecionado?.id || veiculosEmpresa[0]?.id);
@@ -1135,7 +1409,7 @@ export default function App() {
       return;
     }
     const nova = {
-      id: Date.now(), empresaId, veiculoId: alvoId, dataTroca: dataOleo, kmTroca: kmBase,
+      id: Date.now(), empresaId: empresaEfetivaId, veiculoId: alvoId, dataTroca: dataOleo, kmTroca: kmBase,
       intervaloDias: Math.max(1, Number(intervaloDiasOleo || 180)),
       intervaloKm: Math.max(100, Number(intervaloKmOleo || 15000)),
       oleo: tipoOleo.trim() || "15W40", valorTotal: Number(valorOleo || 0),
@@ -1171,7 +1445,6 @@ export default function App() {
     });
   };
 
-  // Bateria, Pneu, Revisão, Encargo CRUD
   const lancarBateriaVeiculo = (e) => {
     e.preventDefault();
     const alvoEdicaoId = Number(veiculoIdLancamento || veiculoSelecionado?.id || veiculosEmpresa[0]?.id);
@@ -1192,8 +1465,8 @@ export default function App() {
     const destinos = idsAlvoLancamento.length > 0 ? idsAlvoLancamento : alvoEdicaoId ? [alvoEdicaoId] : [];
     if (destinos.length === 0) return;
     const baseTime = Date.now();
-    const novos = destinos.map((veiculoId, idx) => ({
-      id: baseTime + idx, empresaId, veiculoId, data: dataLancamento,
+    const novos = destinos.map((vId, idx) => ({
+      id: baseTime + idx, empresaId: empresaEfetivaId, veiculoId: vId, data: dataLancamento,
       marca: marcaBateria, amperagem: amperagemBateria, valorTotal: Number(valorBateria || 0),
     }));
     setFrotaBase((prev) => ({ ...prev, baterias: [...novos, ...(prev.baterias || [])] }));
@@ -1243,10 +1516,10 @@ export default function App() {
     const destinos = idsAlvoLancamento.length > 0 ? idsAlvoLancamento : alvoEdicaoId ? [alvoEdicaoId] : [];
     if (destinos.length === 0) return;
     const baseTime = Date.now();
-    const novos = destinos.map((veiculoId, idx) => ({
-      id: baseTime + idx, empresaId, veiculoId, data: dataLancamento,
+    const novos = destinos.map((vId, idx) => ({
+      id: baseTime + idx, empresaId: empresaEfetivaId, veiculoId: vId, data: dataLancamento,
       marca: marcaPneu, medida: medidaPneu, posicao: posicaoPneu,
-      kmTroca: Number(mapaVeiculos[veiculoId]?.kmAtual || 0), valorTotal: Number(valorPneu || 0),
+      kmTroca: Number(mapaVeiculos[vId]?.kmAtual || 0), valorTotal: Number(valorPneu || 0),
     }));
     setFrotaBase((prev) => ({ ...prev, pneus: [...novos, ...(prev.pneus || [])] }));
     notificar(`Pneu lançado para ${novos.length} veículo(s).`);
@@ -1302,8 +1575,8 @@ export default function App() {
     const destinos = idsAlvoLancamento.length > 0 ? idsAlvoLancamento : alvoEdicaoId ? [alvoEdicaoId] : [];
     if (destinos.length === 0) return;
     const baseTime = Date.now();
-    const novos = destinos.map((veiculoId, idx) => ({
-      id: baseTime + idx, empresaId, veiculoId, data: dataLancamento, categoria: "REVISAO_MAO_DE_OBRA",
+    const novos = destinos.map((vId, idx) => ({
+      id: baseTime + idx, empresaId: empresaEfetivaId, veiculoId: vId, data: dataLancamento, categoria: "REVISAO_MAO_DE_OBRA",
       descricao: `${descricaoRevisao} (Mão de obra: ${formatarMoeda(maoObra, moeda, taxaEur)})`,
       valorMaoObra: maoObra, valorTotal: maoObra + pecas,
     }));
@@ -1356,8 +1629,8 @@ export default function App() {
     const destinos = idsAlvoLancamento.length > 0 ? idsAlvoLancamento : alvoEdicaoId ? [alvoEdicaoId] : [];
     if (destinos.length === 0) return;
     const baseTime = Date.now();
-    const novos = destinos.map((veiculoId, idx) => ({
-      id: baseTime + idx, empresaId, veiculoId, data: dataLancamento,
+    const novos = destinos.map((vId, idx) => ({
+      id: baseTime + idx, empresaId: empresaEfetivaId, veiculoId: vId, data: dataLancamento,
       tipo: tipoEncargo, provedor: seguradoraOuOrgao, vencimento: vencimentoEncargo, valorTotal: Number(valorEncargo || 0),
     }));
     setFrotaBase((prev) => ({ ...prev, encargosVeiculo: [...novos, ...(prev.encargosVeiculo || [])] }));
@@ -1388,7 +1661,6 @@ export default function App() {
     });
   };
 
-  // Depreciação CRUD
   const lancarDepreciacaoVeiculo = (e) => {
     e.preventDefault();
     const valorBem = Number(valorBemDep || 0);
@@ -1417,8 +1689,8 @@ export default function App() {
     const destinos = idsAlvoLancamento.length > 0 ? idsAlvoLancamento : alvoEdicaoId ? [alvoEdicaoId] : [];
     if (destinos.length === 0) return;
     const baseTime = Date.now();
-    const novos = destinos.map((veiculoId, idx) => ({
-      id: baseTime + idx, empresaId, veiculoId, data: dataLancamento,
+    const novos = destinos.map((vId, idx) => ({
+      id: baseTime + idx, empresaId: empresaEfetivaId, veiculoId: vId, data: dataLancamento,
       valorBem, residual, vida, anos, anual, acumulada, contabil,
     }));
     setFrotaBase((prev) => ({ ...prev, depreciacoes: [...novos, ...(prev.depreciacoes || [])] }));
@@ -1446,7 +1718,6 @@ export default function App() {
     });
   };
 
-  // Multas CRUD
   const lancarMultaVeiculo = (e) => {
     e.preventDefault();
     const alvoId = Number(veiculoIdLancamento || veiculoSelecionado?.id || veiculosEmpresa[0]?.id);
@@ -1470,7 +1741,7 @@ export default function App() {
       return;
     }
     const nova = {
-      id: Date.now(), empresaId, veiculoId: alvoId, data: dataMulta,
+      id: Date.now(), empresaId: empresaEfetivaId, veiculoId: alvoId, data: dataMulta,
       auto: autoMulta.trim() || `AIT-${String(Date.now()).slice(-5)}`,
       descricao: descricaoMulta.trim() || "Infração de trânsito",
       pontos: Number(pontosMulta || 0), valorTotal: Number(valorMulta || 0),
@@ -1539,7 +1810,9 @@ export default function App() {
             <h2 style={{ margin: 0 }}>Abastecimento {veiculoSelecionado ? `— ${veiculoSelecionado.placa}` : ""}</h2>
             <p className="muted">Módulo independente de manutenção para registro, troca de carro, atualização e exclusão.</p>
           </div>
-          <button type="button" className="btn-outline-sm" onClick={() => handleAbrirRelatorioDoDashboard("R15")}>Abrir R15</button>
+          {podeRelatorios && (
+            <button type="button" className="btn-outline-sm" onClick={() => handleAbrirRelatorioDoDashboard("R15")}>Abrir R15</button>
+          )}
         </div>
         {renderBarraFiltroVeiculos()}
         <form onSubmit={lancarAbastecimentoDireto} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12, marginBottom: 16 }}>
@@ -1585,7 +1858,9 @@ export default function App() {
             <h2 style={{ margin: 0 }}>Troca de Óleo {veiculoSelecionado ? `— ${veiculoSelecionado.placa}` : ""}</h2>
             <p className="muted">Alerta automático de vencimento por <strong>data</strong> e por <strong>KM rodado</strong>.</p>
           </div>
-          <button type="button" className="btn-outline-sm" onClick={() => handleAbrirRelatorioDoDashboard("R09")}>Abrir R09</button>
+          {podeRelatorios && (
+            <button type="button" className="btn-outline-sm" onClick={() => handleAbrirRelatorioDoDashboard("R09")}>Abrir R09</button>
+          )}
         </div>
         {alertasOleoEmpresa.length > 0 && (
           <div style={{ marginBottom: 14, padding: 12, borderRadius: 10, background: "#fef2f2", border: "1px solid #fecaca", color: "#991b1b" }}>
@@ -1655,7 +1930,9 @@ export default function App() {
             <h2 style={{ margin: 0 }}>Depreciação da Frota {veiculoSelecionado ? `— ${veiculoSelecionado.placa}` : ""}</h2>
             <p className="muted">Cálculo linear por vida útil, edição, exclusão e histórico salvo por veículo.</p>
           </div>
-          <button type="button" className="btn-outline-sm" onClick={() => handleAbrirRelatorioDoDashboard("R12")}>Abrir R12</button>
+          {podeRelatorios && (
+            <button type="button" className="btn-outline-sm" onClick={() => handleAbrirRelatorioDoDashboard("R12")}>Abrir R12</button>
+          )}
         </div>
         <form onSubmit={lancarDepreciacaoVeiculo} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 12, marginBottom: 16 }}>
           {renderSeletorVeiculoLancamento()}
@@ -1712,7 +1989,7 @@ export default function App() {
 
     const linhasPorVeiculo = veiculosEmpresa.map((v) => {
       const id = Number(v.id);
-      const daEmpresa = (lista) => lista.filter((x) => Number(x.empresaId) === Number(empresaId) && Number(x.veiculoId) === id);
+      const daEmpresa = (lista) => lista.filter((x) => Number(x.empresaId) === Number(empresaEfetivaId) && Number(x.veiculoId) === id);
       const comb = soma(daEmpresa(frotaBase.abastecimentos));
       const oleo = soma(daEmpresa(frotaBase.trocasOleo || []));
       const manut = soma(daEmpresa(frotaBase.manutencoes));
@@ -1729,11 +2006,13 @@ export default function App() {
         <div className="dash-card-header">
           <div>
             <h2 style={{ margin: 0 }}>Despesas da Frota {veiculoSelecionado ? `— ${veiculoSelecionado.placa}` : ""}</h2>
-            <p className="muted">Consolidado total e detalhamento por veículo (abastecimento, óleo, manutenção, pneus, baterias, encargos e multas).</p>
+            <p className="muted">Consolidado total e detalhamento por veículo.</p>
           </div>
           <div style={{ display: "flex", gap: 8 }}>
             <button type="button" className="btn-secondary" onClick={() => setModuloAtivo("manutencao")}>Ir para Manutenção</button>
-            <button type="button" className="btn-outline-sm" onClick={() => handleAbrirRelatorioDoDashboard("R10")}>Abrir R10</button>
+            {podeRelatorios && (
+              <button type="button" className="btn-outline-sm" onClick={() => handleAbrirRelatorioDoDashboard("R10")}>Abrir R10</button>
+            )}
           </div>
         </div>
         {renderBarraFiltroVeiculos()}
@@ -1777,7 +2056,9 @@ export default function App() {
             <h2 style={{ margin: 0 }}>Multas da Frota {veiculoSelecionado ? `— ${veiculoSelecionado.placa}` : ""}</h2>
             <p className="muted">Selecione o veículo para lançar, editar ou excluir infrações.</p>
           </div>
-          <button type="button" className="btn-outline-sm" onClick={() => handleAbrirRelatorioDoDashboard("R11")}>Abrir R11</button>
+          {podeRelatorios && (
+            <button type="button" className="btn-outline-sm" onClick={() => handleAbrirRelatorioDoDashboard("R11")}>Abrir R11</button>
+          )}
         </div>
         {renderBarraFiltroVeiculos()}
         <form onSubmit={lancarMultaVeiculo} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 12, marginBottom: 16 }}>
@@ -1822,19 +2103,19 @@ export default function App() {
   const renderPainelCalendario = () => {
     const eventos = [];
     (frotaBase.trocasOleo || [])
-      .filter((t) => Number(t.empresaId) === Number(empresaId))
+      .filter((t) => Number(t.empresaId) === Number(empresaEfetivaId))
       .forEach((t) => {
         const v = mapaVeiculos[Number(t.veiculoId)];
         const alerta = avaliarAlertaOleo(t, v?.kmAtual);
         eventos.push({ id: `oleo-${t.id}`, veiculoId: t.veiculoId, data: alerta.dataVenc, tipo: "Troca de Óleo", detalhe: `${t.oleo} (${alerta.resumo})` });
       });
     (frotaBase.encargosVeiculo || [])
-      .filter((e) => Number(e.empresaId) === Number(empresaId))
+      .filter((e) => Number(e.empresaId) === Number(empresaEfetivaId))
       .forEach((e) => {
         eventos.push({ id: `enc-${e.id}`, veiculoId: e.veiculoId, data: e.vencimento || e.data, tipo: e.tipo, detalhe: e.provedor || "Vencimento" });
       });
     (frotaBase.solicitacoesViagem || [])
-      .filter((s) => Number(s.empresaId) === Number(empresaId))
+      .filter((s) => Number(s.empresaId) === Number(empresaEfetivaId))
       .forEach((s) => {
         eventos.push({ id: `sol-${s.id}`, veiculoId: s.veiculoId, data: s.dataSaida, tipo: `Solicitação (${s.status})`, detalhe: `${s.codigo} — ${s.destino}` });
       });
@@ -1849,7 +2130,9 @@ export default function App() {
             <h2 style={{ margin: 0 }}>Calendário de Revisões e Vistorias</h2>
             <p className="muted">Agenda consolidada de vencimentos de óleo, encargos e saídas/vistorias.</p>
           </div>
-          <button type="button" className="btn-outline-sm" onClick={() => handleAbrirRelatorioDoDashboard("R09")}>Abrir R09</button>
+          {podeRelatorios && (
+            <button type="button" className="btn-outline-sm" onClick={() => handleAbrirRelatorioDoDashboard("R09")}>Abrir R09</button>
+          )}
         </div>
         {renderBarraFiltroVeiculos()}
         <div className="table-wrap">
@@ -2018,7 +2301,9 @@ export default function App() {
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button type="button" className="btn-secondary" onClick={abrirCadastroVeiculo}>Cadastrar Veículo</button>
             {alvo && <button type="button" className="btn-secondary" style={{ color: "#b91c1c", borderColor: "#fecaca", background: "#fef2f2" }} onClick={() => abrirModalBaixaVeiculo(alvo)}>🗑️ Excluir / Baixa</button>}
-            <button type="button" className="btn-outline-sm" onClick={() => handleAbrirRelatorioDoDashboard("R10")}>Abrir R10</button>
+            {podeRelatorios && (
+              <button type="button" className="btn-outline-sm" onClick={() => handleAbrirRelatorioDoDashboard("R10")}>Abrir R10</button>
+            )}
           </div>
         </div>
 
@@ -2163,7 +2448,7 @@ export default function App() {
   };
 
   const renderConteudoModulo = () => {
-    if (moduloAtivo === "bi") {
+    if (moduloAtivo === "bi" && podeRelatorios) {
       return (
         <DashboardBIInterativo
           dadosFrota={frotaBase}
@@ -2191,7 +2476,10 @@ export default function App() {
       const total = pneusFiltrados.reduce((s, p) => s + Number(p.valorTotal || 0), 0);
       return (
         <section className="panel" style={{ marginBottom: 18 }}>
-          <div className="dash-card-header"><h2>Pneus Trocados {veiculoSelecionado ? `— ${veiculoSelecionado.placa}` : ""}</h2><button type="button" className="btn-outline-sm" onClick={() => handleAbrirRelatorioDoDashboard("R09")}>Abrir R09</button></div>
+          <div className="dash-card-header">
+            <h2>Pneus Trocados {veiculoSelecionado ? `— ${veiculoSelecionado.placa}` : ""}</h2>
+            {podeRelatorios && <button type="button" className="btn-outline-sm" onClick={() => handleAbrirRelatorioDoDashboard("R09")}>Abrir R09</button>}
+          </div>
           {renderBarraFiltroVeiculos()}
           <p className="muted" style={{ marginBottom: 10 }}><strong>{pneusFiltrados.length}</strong> troca(s) · Total: <strong>{formatarMoeda(total, moeda, taxaEur)}</strong></p>
           <div className="table-wrap"><table><thead><tr><th>Carro / Placa</th><th>Data</th><th>Posição</th><th>Marca / Medida</th><th>KM</th><th>Valor</th><th>Ações</th></tr></thead><tbody>{pneusFiltrados.map((p) => <tr key={p.id}><td><strong>{nomeDoVeiculo(p.veiculoId)}</strong></td><td>{p.data}</td><td>{p.posicao}</td><td>{p.marca} · {p.medida}</td><td>{Number(p.kmTroca || 0).toLocaleString("pt-BR")} km</td><td>{formatarMoeda(p.valorTotal, moeda, taxaEur)}</td><td><div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}><button type="button" className="btn-secondary" onClick={() => { editarPneu(p); setModuloAtivo("manutencao"); }}>✏️ Refazer / Trocar Carro</button><button type="button" className="btn-secondary" style={{ color: "#b91c1c", borderColor: "#fecaca", background: "#fef2f2" }} onClick={() => excluirPneu(p)}>🗑️ Excluir</button></div></td></tr>)}</tbody></table></div>
@@ -2205,7 +2493,14 @@ export default function App() {
           <div className="dash-card-header">
             <div>
               <h2 style={{ margin: 0 }}>Consultar Veículo — {moduloAtivo === "consultar-veiculo" ? "Consulta Completa" : moduloMeta.label}</h2>
-              <p className="muted">Filtre por placa/modelo, refaça/atualize o cadastro, abra solicitação ou dê baixa.</p>
+              <p className="muted">
+                Nível: <strong>{planoEmpresaAtual.nome}</strong> · Frota:{" "}
+                <strong>
+                  {planoEmpresaAtual.limiteVeiculos === null
+                    ? `${veiculosEmpresa.length} / Ilimitado`
+                    : `${veiculosEmpresa.length} / ${planoEmpresaAtual.limiteVeiculos} veículos`}
+                </strong>
+              </p>
             </div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               <button type="button" className="btn-secondary" onClick={abrirCadastroVeiculo}>Cadastrar Veículo</button>
@@ -2262,7 +2557,10 @@ export default function App() {
 
     return (
       <section className="panel" style={{ marginBottom: 18 }}>
-        <div className="dash-card-header"><h2>{moduloMeta.label} {veiculoSelecionado ? `— ${veiculoSelecionado.placa}` : ""}</h2><button type="button" className="btn-outline-sm" onClick={() => handleAbrirRelatorioDoDashboard(moduloMeta.relatorio)}>Abrir {moduloMeta.relatorio}</button></div>
+        <div className="dash-card-header">
+          <h2>{moduloMeta.label} {veiculoSelecionado ? `— ${veiculoSelecionado.placa}` : ""}</h2>
+          {podeRelatorios && <button type="button" className="btn-outline-sm" onClick={() => handleAbrirRelatorioDoDashboard(moduloMeta.relatorio)}>Abrir {moduloMeta.relatorio}</button>}
+        </div>
         <p className="muted" style={{ marginBottom: 12 }}>{moduloMeta.resumo}</p>
         {renderBarraFiltroVeiculos()}
       </section>
@@ -2372,9 +2670,38 @@ export default function App() {
         {modalLoginAberto && (
           <div role="dialog" aria-modal="true" style={{ position: "fixed", inset: 0, background: "rgba(13, 27, 42, 0.65)", display: "grid", placeItems: "center", padding: 16, zIndex: 999 }} onClick={() => setModalLoginAberto(false)}>
             <form className="panel" style={{ width: "100%", maxWidth: 440 }} onSubmit={confirmarLogin} onClick={(e) => e.stopPropagation()}>
-              <div className="dash-card-header"><h2 style={{ margin: 0 }}>Entrar no Painel da Empresa</h2><button type="button" className="btn-secondary" onClick={() => setModalLoginAberto(false)}>Fechar</button></div>
+              <div className="dash-card-header"><h2 style={{ margin: 0 }}>Entrar no Painel</h2><button type="button" className="btn-secondary" onClick={() => setModalLoginAberto(false)}>Fechar</button></div>
               <div style={{ display: "grid", gap: 12, marginBottom: 16 }}>
-                <label style={{ display: "grid", gap: 4, fontSize: "0.9rem", fontWeight: 600 }}>Perfil de Acesso<select value={perfilLogado} onChange={(e) => setPerfilLogado(e.target.value)} style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }}>{PERFIS_USUARIO.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}</select></label>
+                <label style={{ display: "grid", gap: 4, fontSize: "0.9rem", fontWeight: 600 }}>
+                  Perfil de Acesso
+                  <select
+                    value={perfilLogado}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setPerfilLogado(val);
+                      if (val === "super_admin") setUsuarioLogin("gestor@margatto.com.br");
+                      else if (val === "diretor") setUsuarioLogin("diretor@margatto.com.br");
+                      else if (val === "gerente") setUsuarioLogin("gerente@margatto.com.br");
+                      else setUsuarioLogin("executor@margatto.com.br");
+                    }}
+                    style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }}
+                  >
+                    <option value="super_admin">Gestor do Sistema (SUPER_ADMIN)</option>
+                    {PERFIS_USUARIO.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+                  </select>
+                </label>
+                {perfilLogado !== "super_admin" && (
+                  <label style={{ display: "grid", gap: 4, fontSize: "0.9rem", fontWeight: 600 }}>
+                    Empresa
+                    <select value={empresaId} onChange={(e) => setEmpresaId(Number(e.target.value))} style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }}>
+                      {empresasDisponiveis.map((emp) => (
+                        <option key={emp.id} value={emp.id}>
+                          #{emp.id} — {emp.nome} (Nível {emp.nivel} · {emp.nivelAtivo ? "Ligado" : "Desligado"})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
                 <label style={{ display: "grid", gap: 4, fontSize: "0.9rem", fontWeight: 600 }}>E-mail<input type="text" value={usuarioLogin} onChange={(e) => setUsuarioLogin(e.target.value)} style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
                 <label style={{ display: "grid", gap: 4, fontSize: "0.9rem", fontWeight: 600 }}>Senha<input type="password" value={senhaLogin} onChange={(e) => setSenhaLogin(e.target.value)} style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }} /></label>
               </div>
@@ -2393,42 +2720,113 @@ export default function App() {
         <div className="brand" style={{ cursor: "pointer" }} onClick={sairParaHome} title="Voltar para a página principal"><strong>MARGATTO&apos;S FROTAS</strong><span>Gestão Operacional e BI</span></div>
         <nav className="nav-acoes" aria-label="Navegação principal">
           <button type="button" className={abaAtiva === "operacao" ? "ativo" : ""} onClick={() => setAbaAtiva("operacao")}>Operação</button>
-          <button type="button" className={abaAtiva === "dashboard" ? "ativo" : ""} onClick={() => setAbaAtiva("dashboard")}>Dashboard</button>
-          <button type="button" className={abaAtiva === "relatorios" ? "ativo" : ""} onClick={() => setAbaAtiva("relatorios")}>Relatórios (R01–R18)</button>
-          {podeCadastrarUsuario && <button type="button" className="btn-outline-sm" onClick={abrirCadastroUsuario}>Cadastrar Usuário</button>}
-          <select aria-label="Selecionar empresa" value={empresaId} onChange={(e) => { setEmpresaId(Number(e.target.value)); setVeiculoSelecionadoId(null); }}>{empresas.map((emp) => <option key={emp.id} value={emp.id}>{emp.nome}</option>)}</select>
+          {podeRelatorios && (
+            <>
+              <button type="button" className={abaAtiva === "dashboard" ? "ativo" : ""} onClick={() => setAbaAtiva("dashboard")}>Dashboard</button>
+              <button type="button" className={abaAtiva === "relatorios" ? "ativo" : ""} onClick={() => setAbaAtiva("relatorios")}>Relatórios (R01–R18)</button>
+            </>
+          )}
+          {podeEquipe && (
+            <button type="button" className={abaAtiva === "equipe" ? "ativo" : ""} onClick={() => setAbaAtiva("equipe")}>Equipe</button>
+          )}
+          {isSuperAdmin && (
+            <button type="button" className={abaAtiva === "saas" ? "ativo" : ""} onClick={() => setAbaAtiva("saas")}>Gestor do Sistema</button>
+          )}
+          {podeEquipe && <button type="button" className="btn-outline-sm" onClick={abrirCadastroUsuario}>Cadastrar Usuário</button>}
+          {isSuperAdmin ? (
+            <select aria-label="Selecionar empresa" value={empresaEfetivaId} onChange={(e) => { setEmpresaId(Number(e.target.value)); setVeiculoSelecionadoId(null); }}>
+              {empresasDisponiveis.map((emp) => <option key={emp.id} value={emp.id}>#{emp.id} — {emp.nome}</option>)}
+            </select>
+          ) : (
+            <span className="tenant-badge">Empresa #{empresaEfetivaId}</span>
+          )}
           <button type="button" onClick={() => setMoeda((prev) => (prev === "BRL" ? "EUR" : "BRL"))}>{moeda}</button>
-          <span className="tenant-badge">{labelPerfil(perfilLogado)}</span>
+          <span className="tenant-badge">{isSuperAdmin ? "SUPER_ADMIN" : labelPerfil(perfilLogado)}</span>
           <button type="button" className="btn-outline-sm" onClick={sairParaHome}>Sair</button>
         </nav>
       </header>
       <main className="conteudo-principal">
         {mensagemToast && <p className="aviso-carregando no-print">{mensagemToast}</p>}
         {carregando && <p className="aviso-carregando no-print">Carregando base da frota...</p>}
+        {abaAtiva === "saas" && isSuperAdmin && (
+          <PainelGestorSistema
+            empresas={empresasDisponiveis}
+            onCadastrarEmpresa={handleCadastrarEmpresaSistema}
+            onLigarNivelEmpresa={handleLigarNivelEmpresaSistema}
+            onEnviarAcessoEmail={handleEnviarAcessoEmailSistema}
+          />
+        )}
+        {abaAtiva === "equipe" && podeEquipe && (
+          <GestaoFuncionariosEmpresaPanel
+            empresa={empresaAtual}
+            funcionarios={saasState.funcionarios || []}
+            totalVeiculosAtivos={veiculosEmpresa.filter((v) => v.status !== "BAIXADO").length}
+            onAdicionarFuncionario={handleAdicionarFuncionarioSaas}
+            onAlternarAtivo={handleAlternarAtivoFuncionarioSaas}
+          />
+        )}
         {abaAtiva === "operacao" && (
           <>
             <section className="operacao-strip no-print" aria-label="Ações da operação">
               <div className="operacao-header">
                 <strong>Operação — {empresaAtual.nome}</strong>
-                <span>Perfil: {labelPerfil(perfilLogado)} · Módulo ativo: {moduloMeta.label}{veiculoSelecionado ? ` · Carro: ${veiculoSelecionado.placa}` : ""}</span>
+                <span>
+                  Perfil: {isSuperAdmin ? "SUPER_ADMIN" : labelPerfil(perfilLogado)} · Nível {empresaAtual.nivel} ({empresaAtual.nivelAtivo ? "Ligado" : "Desligado"}) · Módulo ativo: {moduloMeta.label}
+                  {veiculoSelecionado ? ` · Carro: ${veiculoSelecionado.placa}` : ""}
+                </span>
               </div>
               <div className="operacao-botoes">
-                {ACOES_OPERACAO.map((acao) => <button key={acao.id} type="button" className={moduloAtivo === acao.id ? "ativo" : ""} onClick={(e) => handleAcaoOperacao(acao, e)}>{acao.label}</button>)}
-                {podeCadastrarUsuario && <button type="button" onClick={abrirCadastroUsuario}>Cadastrar Usuário</button>}
+                {acoesOperacaoVisiveis.map((acao) => (
+                  <button key={acao.id} type="button" className={moduloAtivo === acao.id ? "ativo" : ""} onClick={(e) => handleAcaoOperacao(acao, e)}>
+                    {acao.label}
+                  </button>
+                ))}
+                {podeEquipe && <button type="button" onClick={abrirCadastroUsuario}>Cadastrar Usuário</button>}
               </div>
             </section>
             <div className="workspace-grid">
               <aside className="painel-lateral no-print" aria-label="Painel da Empresa">
                 <div className="painel-lateral-titulo">Painel da Empresa</div>
-                <ul>{MENU_LATERAL.map((item) => <li key={item.id}><button type="button" className={moduloAtivo === item.id ? "ativo" : ""} onClick={(e) => handleMenuLateral(item, e)}><span>{item.label}</span><span>›</span></button></li>)}</ul>
-                <button type="button" className="abrir-relatorio-lateral" onClick={() => handleAbrirRelatorioDoDashboard(moduloMeta.relatorio)}>Abrir {moduloMeta.relatorio} em Relatórios</button>
+                <ul>
+                  {menuLateralVisivel.map((item) => (
+                    <li key={item.id}>
+                      <button type="button" className={moduloAtivo === item.id ? "ativo" : ""} onClick={(e) => handleMenuLateral(item, e)}>
+                        <span>{item.label}</span><span>›</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                {podeRelatorios && (
+                  <button type="button" className="abrir-relatorio-lateral" onClick={() => handleAbrirRelatorioDoDashboard(moduloMeta.relatorio)}>
+                    Abrir {moduloMeta.relatorio} em Relatórios
+                  </button>
+                )}
               </aside>
               <div className="workspace-conteudo">{renderConteudoModulo()}</div>
             </div>
           </>
         )}
-        {abaAtiva === "dashboard" && <DashboardBIInterativo dadosFrota={frotaBase} empresaId={empresaAtual.id} empresaNome={empresaAtual.nome} moeda={moeda} taxaEur={taxaEur} veiculoSelecionadoId={veiculoSelecionadoId} onSelecionarVeiculo={(id) => setVeiculoSelecionadoId(id)} onVoltarOperacao={() => setAbaAtiva("operacao")} />}
-        {abaAtiva === "relatorios" && <RelatoriosCatalogoPanel codigoInicial={relatorioAtivo} moeda={moeda} empresaId={empresaAtual.id} dadosFrota={frotaBase} />}
+        {abaAtiva === "dashboard" && podeRelatorios && (
+          <DashboardBIInterativo
+            dadosFrota={frotaBase}
+            empresaId={empresaAtual.id}
+            empresaNome={empresaAtual.nome}
+            moeda={moeda}
+            taxaEur={taxaEur}
+            veiculoSelecionadoId={veiculoSelecionadoId}
+            onSelecionarVeiculo={(id) => setVeiculoSelecionadoId(id)}
+            onVoltarOperacao={() => setAbaAtiva("operacao")}
+          />
+        )}
+        {abaAtiva === "relatorios" && podeRelatorios && (
+          <RelatoriosCatalogoPanel
+            codigoInicial={relatorioAtivo}
+            moeda={moeda}
+            empresaId={empresaAtual.id}
+            empresas={empresasDisponiveis}
+            dadosFrota={frotaBase}
+          />
+        )}
       </main>
 
       {confirmacaoExclusao && (
@@ -2444,7 +2842,7 @@ export default function App() {
         </div>
       )}
 
-      {modalUsuarioAberto && (
+      {modalUsuarioAberto && podeEquipe && (
         <div role="dialog" aria-modal="true" style={{ position: "fixed", inset: 0, background: "rgba(13, 27, 42, 0.65)", display: "grid", placeItems: "center", padding: 16, zIndex: 999 }} onClick={() => setModalUsuarioAberto(false)}>
           <form className="panel" style={{ width: "100%", maxWidth: 480 }} onSubmit={salvarNovoUsuario} onClick={(e) => e.stopPropagation()}>
             <div className="dash-card-header"><h2 style={{ margin: 0 }}>{usuarioEditandoId ? "Refazer / Atualizar Usuário" : "Cadastrar Usuário"}</h2><button type="button" className="btn-secondary" onClick={() => setModalUsuarioAberto(false)}>Fechar</button></div>
@@ -2536,5 +2934,13 @@ export default function App() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <SessaoProvider usuarioInicial={null}>
+      <AppConteudo />
+    </SessaoProvider>
   );
 }
