@@ -32,6 +32,45 @@ const CHECKLIST_ITENS = [
   { id: "documentos", label: "CRLV, cartão de abastecimento e chave reserva conferidos" },
 ];
 
+const DEMO_MODULOS = {
+  visao: {
+    titulo: "Visão Geral & Custos Operacionais",
+    descricao: "Acompanhe KM rodado, status da frota, vencimentos de CNH, depreciação e rateio por veículo.",
+    destaques: [
+      { titulo: "Controle de Frota", detalhe: "Disponível, em rota e manutenção" },
+      { titulo: "Checklist Digital", detalhe: "Saída, retorno e ocorrências" },
+      { titulo: "Rateio Contábil", detalhe: "BRL / EUR com histórico" },
+    ],
+  },
+  pneus: {
+    titulo: "Controle de Pneus & Troca de Óleo",
+    descricao: "Registre posições, medidas, marcas e alertas automáticos de troca de óleo por data e KM.",
+    destaques: [
+      { titulo: "Alertas Preventivos", detalhe: "Dias e KM restantes" },
+      { titulo: "Mão de Obra + Peças", detalhe: "Revisões detalhadas" },
+      { titulo: "Encargos Anuais", detalhe: "IPVA, seguro e CRLV" },
+    ],
+  },
+  combustivel: {
+    titulo: "Combustível & Consumo",
+    descricao: "Módulo próprio para abastecimentos em diesel, gasolina ou elétrica, separado da manutenção.",
+    destaques: [
+      { titulo: "Litros / kWh", detalhe: "Lançamento por veículo" },
+      { titulo: "Custo por Rota", detalhe: "Base para BI e metas" },
+      { titulo: "Auditoria", detalhe: "Histórico exportável" },
+    ],
+  },
+  relatorios: {
+    titulo: "Catálogo Gerencial R01–R18",
+    descricao: "Relatórios operacionais, financeiros, fiscais e de conformidade prontos para consulta.",
+    destaques: [
+      { titulo: "R01–R08", detalhe: "Cadastro, rotas e vistorias" },
+      { titulo: "R09–R14", detalhe: "Preventivas, custos e depreciação" },
+      { titulo: "R15–R18", detalhe: "Consumo e indicadores BI" },
+    ],
+  },
+};
+
 const MOTORISTAS_INICIAIS = [
   { id: 1, empresaId: 10, nome: "Carlos Eduardo Mendes", cnh: "04128977310", modalidadeCnh: "E", validadeCnh: "2028-09-15", telefone: "(34) 99911-2233", ativo: true },
   { id: 2, empresaId: 10, nome: "Roberto Alves Souza", cnh: "08834112095", modalidadeCnh: "D", validadeCnh: "2026-11-30", telefone: "(34) 99844-5566", ativo: true },
@@ -89,26 +128,12 @@ const FROTA_FALLBACK = {
   ],
   trocasOleo: [
     {
-      id: 1,
-      empresaId: 10,
-      veiculoId: 1,
-      dataTroca: "2026-07-01",
-      kmTroca: 88000,
-      intervaloDias: 180,
-      intervaloKm: 15000,
-      oleo: "15W40 Sintético",
-      valorTotal: 890.0,
+      id: 1, empresaId: 10, veiculoId: 1, dataTroca: "2026-07-01", kmTroca: 88000,
+      intervaloDias: 180, intervaloKm: 15000, oleo: "15W40 Sintético", valorTotal: 890.0,
     },
     {
-      id: 2,
-      empresaId: 10,
-      veiculoId: 2,
-      dataTroca: "2026-11-15",
-      kmTroca: 52000,
-      intervaloDias: 180,
-      intervaloKm: 15000,
-      oleo: "15W40 Semi-Sintético",
-      valorTotal: 760.0,
+      id: 2, empresaId: 10, veiculoId: 2, dataTroca: "2026-11-15", kmTroca: 52000,
+      intervaloDias: 180, intervaloKm: 15000, oleo: "15W40 Semi-Sintético", valorTotal: 760.0,
     },
   ],
   manutencoes: [
@@ -732,13 +757,8 @@ export default function App() {
     const alvoId = veiculoSelecionado?.id || veiculosEmpresa[0]?.id;
     if (!alvoId) return;
     const novo = {
-      id: Date.now(),
-      empresaId,
-      veiculoId: Number(alvoId),
-      data: dataAbast,
-      tipo: tipoAbast,
-      quantidade: Number(qtdAbast || 0),
-      valorTotal: Number(valorAbast || 0),
+      id: Date.now(), empresaId, veiculoId: Number(alvoId), data: dataAbast,
+      tipo: tipoAbast, quantidade: Number(qtdAbast || 0), valorTotal: Number(valorAbast || 0),
     };
     setFrotaBase((prev) => ({ ...prev, abastecimentos: [novo, ...prev.abastecimentos] }));
     notificar(`Abastecimento registrado para ${nomeDoVeiculo(alvoId)}.`);
@@ -750,15 +770,10 @@ export default function App() {
     if (!alvoId) return;
     const kmBase = kmOleo === "" ? Number(mapaVeiculos[Number(alvoId)]?.kmAtual || 0) : Number(kmOleo);
     const nova = {
-      id: Date.now(),
-      empresaId,
-      veiculoId: Number(alvoId),
-      dataTroca: dataOleo,
-      kmTroca: kmBase,
+      id: Date.now(), empresaId, veiculoId: Number(alvoId), dataTroca: dataOleo, kmTroca: kmBase,
       intervaloDias: Math.max(1, Number(intervaloDiasOleo || 180)),
       intervaloKm: Math.max(100, Number(intervaloKmOleo || 15000)),
-      oleo: tipoOleo.trim() || "15W40",
-      valorTotal: Number(valorOleo || 0),
+      oleo: tipoOleo.trim() || "15W40", valorTotal: Number(valorOleo || 0),
     };
     setFrotaBase((prev) => ({ ...prev, trocasOleo: [nova, ...(prev.trocasOleo || [])] }));
     setKmOleo("");
@@ -989,7 +1004,7 @@ export default function App() {
             <thead><tr><th>Veículo</th><th>Data</th><th>Anual</th><th>Acumulada</th><th>Valor Contábil</th></tr></thead>
             <tbody>
               {depreciacoesFiltradas.length === 0 ? (
-                <tr><td colSpan={5} style={{ textAlign: "center", color: "var(--cinza)" }}>Nenhuma depreciação registrada para o filtro.</td></tr>
+                <tr><td colSpan={5} style={{ textAlign: "center", color: "var(--muted)" }}>Nenhuma depreciação registrada para o filtro.</td></tr>
               ) : (
                 depreciacoesFiltradas.map((d) => (
                   <tr key={d.id}><td><strong>{nomeDoVeiculo(d.veiculoId)}</strong></td><td>{d.data}</td><td>{formatarMoeda(d.anual, moeda, taxaEur)}</td><td>{formatarMoeda(d.acumulada, moeda, taxaEur)}</td><td>{formatarMoeda(d.contabil, moeda, taxaEur)}</td></tr>
@@ -1324,6 +1339,7 @@ export default function App() {
   };
 
   if (!logado) {
+    const demoAtual = DEMO_MODULOS[abaDemo] || DEMO_MODULOS.visao;
     return (
       <div className="app-shell">
         <header>
@@ -1334,24 +1350,30 @@ export default function App() {
             <button type="button" onClick={() => document.getElementById("rodape-institucional")?.scrollIntoView({ behavior: "smooth" })}>Sobre</button>
           </nav>
           <div className="header-actions">
-            <button type="button" className="btn-nav-link" onClick={() => solicitarAcessoSistema("veiculos", "relatorios")}>Relatórios</button>
             <button type="button" className="btn-outline-sm" onClick={() => solicitarAcessoSistema("veiculos", "operacao")}>Entrar no Sistema</button>
           </div>
         </header>
+
         <main>
           <section className="hero">
             <div>
               <h1>Gestão completa de frotas, custos e indicadores BI</h1>
               <p>Controle veículos, abastecimentos, troca de óleo, manutenções preventivas, pneus e relatórios gerenciais R01–R18 em uma única plataforma empresarial.</p>
               <div className="hero-buttons">
-                <button type="button" className="btn-primary" onClick={() => solicitarAcessoSistema("veiculos", "operacao")}>Acessar Painel da Empresa</button>
-                <button type="button" className="btn-secondary" onClick={() => document.getElementById("demonstracao-bi")?.scrollIntoView({ behavior: "smooth" })}>Ver Demonstração</button>
+                <button type="button" className="btn-primary" onClick={() => document.getElementById("demonstracao-bi")?.scrollIntoView({ behavior: "smooth" })}>Ver Demonstração</button>
+                <button type="button" className="btn-secondary" onClick={() => solicitarAcessoSistema("veiculos", "relatorios")}>Catálogo R01–R18</button>
               </div>
             </div>
-            <div className="hero-visual"><img src="https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?auto=format&fit=crop&w=900&q=80" alt="Frota de veículos comerciais" /></div>
+            <div className="hero-visual">
+              <img src="https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?auto=format&fit=crop&w=900&q=80" alt="Frota de veículos comerciais" />
+            </div>
           </section>
+
           <section id="demonstracao-bi" className="dashboard-showcase">
-            <div className="dashboard-showcase-header"><h2>O que existe dentro da plataforma</h2><span className="demo-badge">Visão demonstrativa</span></div>
+            <div className="dashboard-showcase-header">
+              <h2>O que existe dentro da plataforma</h2>
+              <span className="demo-badge">Visão demonstrativa</span>
+            </div>
             <div className="dash-shell">
               <div className="dash-sidebar">
                 <div className="dash-sidebar-title">Módulos do Software</div>
@@ -1360,11 +1382,62 @@ export default function App() {
                 <button type="button" className={`dash-side-btn ${abaDemo === "combustivel" ? "active" : ""}`} onClick={() => setAbaDemo("combustivel")}><span>Combustível &amp; Consumo</span><span>›</span></button>
                 <button type="button" className={`dash-side-btn ${abaDemo === "relatorios" ? "active" : ""}`} onClick={() => setAbaDemo("relatorios")}><span>Relatórios R01–R18</span><span>›</span></button>
               </div>
-              <div className="dash-main"><div className="dash-card"><div className="dash-card-header"><h4>Pronto para gerenciar sua frota?</h4><button type="button" className="btn-primary" onClick={() => solicitarAcessoSistema("veiculos", abaDemo === "relatorios" ? "relatorios" : "operacao")}>Entrar no Sistema Agora</button></div><p className="muted">Ao confirmar o login, você acessa a operação da empresa, a página dedicada de Dashboards (com médias e gráficos) e os relatórios R01–R18.</p></div></div>
+              <div className="dash-main">
+                <div className="dash-card">
+                  <div className="dash-card-header">
+                    <h4>{demoAtual.titulo}</h4>
+                    <button type="button" className="btn-secondary" onClick={() => solicitarAcessoSistema("veiculos", abaDemo === "relatorios" ? "relatorios" : "operacao")}>Abrir no Painel</button>
+                  </div>
+                  <p className="muted">{demoAtual.descricao}</p>
+                  <div className="dash-demo-chips">
+                    {demoAtual.destaques.map((item) => (
+                      <div key={item.titulo} className="dash-demo-chip">
+                        <strong>{item.titulo}</strong>
+                        <span>{item.detalhe}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
             </div>
           </section>
         </main>
-        <footer id="rodape-institucional" className="site-footer"><div className="footer-bottom"><span>© 2026 Margatto&apos;s Frotas. Todos os direitos reservados.</span><span>Uberaba — MG · React + Vite</span></div></footer>
+
+        <footer id="rodape-institucional" className="site-footer">
+          <div className="footer-grid">
+            <div className="footer-brand">
+              <div className="logo" style={{ color: "#ffffff" }}><div className="logo-icon">M</div><div>MARGATTO&apos;S<span>FROTAS</span></div></div>
+              <p>Plataforma operacional e analítica para gestão de veículos, custos, manutenção preventiva e relatórios gerenciais.</p>
+            </div>
+            <div className="footer-col">
+              <h4>Navegação</h4>
+              <ul>
+                <li><a href="#demonstracao-bi">Recursos &amp; Demonstração</a></li>
+                <li><a href="#rodape-institucional">Sobre a Plataforma</a></li>
+              </ul>
+            </div>
+            <div className="footer-col">
+              <h4>Módulos</h4>
+              <ul>
+                <li><a href="#demonstracao-bi" onClick={() => setAbaDemo("visao")}>Visão Geral &amp; Custos</a></li>
+                <li><a href="#demonstracao-bi" onClick={() => setAbaDemo("pneus")}>Pneus &amp; Óleo</a></li>
+                <li><a href="#demonstracao-bi" onClick={() => setAbaDemo("combustivel")}>Abastecimento</a></li>
+              </ul>
+            </div>
+            <div className="footer-col">
+              <h4>Conformidade</h4>
+              <ul>
+                <li><a href="#demonstracao-bi" onClick={() => setAbaDemo("relatorios")}>Catálogo R01–R18</a></li>
+                <li><a href="#rodape-institucional">Auditoria e Vistorias</a></li>
+              </ul>
+            </div>
+          </div>
+          <div className="footer-bottom">
+            <span>© 2026 Margatto&apos;s Frotas. Todos os direitos reservados.</span>
+            <span>Uberaba — MG · React + Vite</span>
+          </div>
+        </footer>
+
         {modalLoginAberto && (
           <div role="dialog" aria-modal="true" style={{ position: "fixed", inset: 0, background: "rgba(13, 27, 42, 0.65)", display: "grid", placeItems: "center", padding: 16, zIndex: 999 }} onClick={() => setModalLoginAberto(false)}>
             <form className="panel" style={{ width: "100%", maxWidth: 440 }} onSubmit={confirmarLogin} onClick={(e) => e.stopPropagation()}>
@@ -1384,7 +1457,7 @@ export default function App() {
   }
 
   return (
-    <div className="app-shell">
+    <div className="app-shell app-shell--logado">
       <header className="topbar no-print">
         <div className="brand" style={{ cursor: "pointer" }} onClick={sairParaHome} title="Voltar para a página principal"><strong>MARGATTO&apos;S FROTAS</strong><span>Gestão Operacional e BI</span></div>
         <nav className="nav-acoes" aria-label="Navegação principal">

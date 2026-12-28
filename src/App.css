@@ -28,6 +28,8 @@ body {
    ========================================================= */
 .app-shell {
   min-height: 100vh;
+  display: flex;
+  flex-direction: column;
   background: var(--fundo);
   color: var(--texto);
 }
@@ -113,9 +115,16 @@ nav button.active,
 
 main,
 .conteudo-principal {
-  max-width: 1320px;
+  width: 100%;
+  max-width: 1180px;
   margin: 0 auto;
-  padding: 24px 20px 44px;
+  padding: 28px 24px 44px;
+  flex: 1;
+}
+
+.app-shell--logado main,
+.app-shell--logado .conteudo-principal {
+  max-width: 1320px;
 }
 
 .aviso-carregando {
@@ -343,7 +352,7 @@ main,
   color: #ffffff;
   border: none;
   padding: 9px 15px;
-  border-radius: 3px;
+  border-radius: 8px;
   cursor: pointer;
   font-weight: 700;
   font-size: 0.8rem;
@@ -356,15 +365,16 @@ main,
 }
 
 .hero {
+  width: 100%;
   background: linear-gradient(135deg, var(--azul-marinho) 0%, #1e4d82 100%);
   color: #ffffff;
   border-radius: 16px;
-  padding: 32px;
+  padding: 36px;
   display: grid;
   grid-template-columns: 1.15fr 0.85fr;
-  gap: 24px;
+  gap: 28px;
   align-items: center;
-  margin-bottom: 24px;
+  margin-bottom: 28px;
   box-shadow: 0 10px 28px rgba(13, 27, 42, 0.14);
 }
 
@@ -376,7 +386,7 @@ main,
 
 .hero p {
   color: #dbeafe;
-  margin-bottom: 20px;
+  margin-bottom: 22px;
 }
 
 .hero-buttons {
@@ -504,7 +514,8 @@ th {
 
 /* Dashboard estilo BI / VEC Fleet */
 .dashboard-showcase {
-  margin-top: 28px;
+  width: 100%;
+  margin-top: 8px;
 }
 
 .dashboard-showcase-header {
@@ -533,8 +544,9 @@ th {
 }
 
 .dash-shell {
+  width: 100%;
   display: grid;
-  grid-template-columns: 220px 1fr;
+  grid-template-columns: 240px minmax(0, 1fr);
   background: #ffffff;
   border: 1px solid var(--borda);
   border-radius: 16px;
@@ -588,7 +600,7 @@ th {
 }
 
 .dash-main {
-  padding: 20px;
+  padding: 24px;
   background: #f8fafc;
 }
 
@@ -603,137 +615,56 @@ th {
   background: #ffffff;
   border: 1px solid var(--borda);
   border-radius: 12px;
-  padding: 18px;
+  padding: 20px;
 }
 
 .dash-card-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 14px;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
 }
 
 .dash-card-header h4 {
   color: var(--azul-marinho);
-  font-size: 1rem;
+  font-size: 1.05rem;
 }
 
-.dash-donut-wrap {
-  display: flex;
-  align-items: center;
-  gap: 24px;
-  flex-wrap: wrap;
-}
-
-.dash-donut {
-  width: 148px;
-  height: 148px;
-  border-radius: 50%;
-  background: conic-gradient(
-    #0f766e 0% 66.5%,
-    #2563eb 66.5% 84.5%,
-    #60a5fa 84.5% 95%,
-    #cbd5e1 95% 100%
-  );
+.dash-demo-chips {
   display: grid;
-  place-items: center;
-  flex-shrink: 0;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin-top: 14px;
 }
 
-.dash-donut-inner {
-  width: 96px;
-  height: 96px;
-  border-radius: 50%;
-  background: #ffffff;
-  display: grid;
-  place-items: center;
-  font-weight: 800;
+.dash-demo-chip {
+  background: #f4f7fb;
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+
+.dash-demo-chip strong {
+  display: block;
   color: var(--azul-marinho);
   font-size: 0.92rem;
-  text-align: center;
-  padding: 6px;
+  margin-bottom: 2px;
 }
 
-.dash-legend {
-  display: grid;
-  gap: 8px;
-  font-size: 0.86rem;
-  min-width: 170px;
-}
-
-.dash-legend-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 14px;
-}
-
-.dash-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-  display: inline-block;
-  margin-right: 6px;
-}
-
-.dash-mini-metrics {
-  display: flex;
-  gap: 20px;
-  flex-wrap: wrap;
-  margin-bottom: 14px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--borda);
-}
-
-.dash-mini-metrics strong {
-  display: block;
-  font-size: 1.15rem;
-  color: var(--azul-marinho);
-}
-
-.dash-mini-metrics span {
-  font-size: 0.78rem;
+.dash-demo-chip span {
   color: var(--muted);
-}
-
-.tires-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 54px);
-  gap: 10px 18px;
-  justify-content: center;
-  margin: 12px 0;
-}
-
-.tire-box {
-  padding: 10px 0;
-  text-align: center;
-  border-radius: 6px;
-  color: #ffffff;
-  font-weight: 800;
-  font-size: 0.8rem;
-}
-
-.tire-ok {
-  background: #0f766e;
-}
-
-.tire-warn {
-  background: #c2410c;
-}
-
-.tire-spare {
-  grid-column: 1 / -1;
-  width: 54px;
-  margin: 0 auto;
-  background: #64748b;
+  font-size: 0.82rem;
 }
 
 /* Rodapé institucional azul */
 .site-footer {
+  width: 100%;
   background: var(--azul-escuro);
   color: #cbd5e1;
-  padding: 46px 28px 24px;
-  margin-top: 40px;
+  padding: 40px 28px 22px;
+  margin-top: 24px;
   border-top: 4px solid var(--azul-acao);
 }
 
@@ -741,50 +672,27 @@ th {
   max-width: 1180px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: 1.45fr repeat(4, 1fr);
+  grid-template-columns: 1.5fr repeat(3, 1fr);
   gap: 28px;
 }
 
 .footer-brand p {
   color: #9fb3c8;
   font-size: 0.9rem;
-  margin-top: 12px;
-  max-width: 300px;
-}
-
-.footer-social {
-  display: flex;
-  gap: 8px;
-  margin-top: 16px;
-  flex-wrap: wrap;
-}
-
-.social-btn {
-  background: var(--azul-marinho);
-  color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  padding: 6px 12px;
-  border-radius: 8px;
-  font-size: 0.82rem;
-  font-weight: 600;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.social-btn:hover {
-  background: var(--azul-acao);
+  margin-top: 10px;
+  max-width: 340px;
 }
 
 .footer-col h4 {
   color: #ffffff;
   font-size: 0.95rem;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 
 .footer-col ul {
   list-style: none;
   display: grid;
-  gap: 7px;
+  gap: 6px;
 }
 
 .footer-col a {
@@ -799,7 +707,7 @@ th {
 
 .footer-bottom {
   max-width: 1180px;
-  margin: 28px auto 0;
+  margin: 24px auto 0;
   padding-top: 16px;
   border-top: 1px solid rgba(255, 255, 255, 0.12);
   display: flex;
@@ -816,6 +724,7 @@ th {
   }
   .hero {
     grid-template-columns: 1fr;
+    padding: 24px;
   }
   .footer-grid {
     grid-template-columns: 1fr 1fr;
