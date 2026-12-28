@@ -37,22 +37,6 @@ function filtrarEmpresa(lista, empresaId) {
   return (lista || []).filter((item) => Number(item?.empresaId) === alvo);
 }
 
-function criarMapas(base, empresaId) {
-  const veiculos = filtrarEmpresa(base?.veiculos, empresaId);
-  const motoristas = filtrarEmpresa(base?.motoristas, empresaId);
-  const mapaVeiculos = {};
-  const mapaMotoristas = {};
-
-  veiculos.forEach((v) => {
-    mapaVeiculos[Number(v.id)] = v;
-  });
-  motoristas.forEach((m) => {
-    mapaMotoristas[Number(m.id)] = m;
-  });
-
-  return { veiculos, motoristas, mapaVeiculos, mapaMotoristas };
-}
-
 export function construirRelatorio(codigo, contexto = {}) {
   const cod = String(codigo || "R01").toUpperCase();
   const base = contexto.dadosFrota || {};
@@ -60,8 +44,8 @@ export function construirRelatorio(codigo, contexto = {}) {
   const moeda = contexto.moeda || "BRL";
   const taxaEur = Number(contexto.taxaEur ?? 0.16);
 
-  const { veiculos, motoristas, mapaVeiculos, mapaMotoristas } = criarMapas(base, empresaId);
-
+  const veiculos = filtrarEmpresa(base.veiculos, empresaId);
+  const motoristas = filtrarEmpresa(base.motoristas, empresaId);
   const abastecimentos = filtrarEmpresa(base.abastecimentos, empresaId);
   const trocasOleo = filtrarEmpresa(base.trocasOleo, empresaId);
   const manutencoes = filtrarEmpresa(base.manutencoes, empresaId);
@@ -73,9 +57,11 @@ export function construirRelatorio(codigo, contexto = {}) {
   const baixas = filtrarEmpresa(base.baixasVeiculos, empresaId);
   const solicitacoes = filtrarEmpresa(base.solicitacoesViagem, empresaId);
 
+  const mapaVeiculos = {};
+  veiculos.forEach((v) => {
+    mapaVeiculos[Number(v.id)] = v;
+  });
   const placaDe = (id) => mapaVeiculos[Number(id)]?.placa || `VEIC-${id}`;
-  const modeloDe = (id) => mapaVeiculos[Number(id)]?.modelo || "—";
-  const motoristaDe = (id) => mapaMotoristas[Number(id)]?.nome || (id ? `Mot-${id}` : "—");
 
   switch (cod) {
     case "R01":
@@ -102,7 +88,7 @@ export function construirRelatorio(codigo, contexto = {}) {
         linhas: Object.entries(contagem).map(([status, qtd]) => ({
           STATUS: status,
           QUANTIDADE: qtd,
-          "% DA FROTA": veiculos.length > 0 ? `${Math.round((qtd / veiculos.length) * 100)}%` : "0%",
+          "% DA FROTA": veiculos.length ? `${Math.round((qtd / veiculos.length) * 100)}%` : "0%",
         })),
       };
     }
@@ -122,12 +108,11 @@ export function construirRelatorio(codigo, contexto = {}) {
 
     case "R04":
       return {
-        colunas: ["PLACA", "MODELO", "REVISÃO PENDENTE", "TROCAS ÓLEO", "KM ATUAL"],
+        colunas: ["PLACA", "MODELO", "REVISÃO PENDENTE", "KM ATUAL"],
         linhas: veiculos.map((v) => ({
           PLACA: v.placa,
           MODELO: v.modelo,
           "REVISÃO PENDENTE": v.revisaoPendente ? "Pendente" : "Em dia",
-          "TROCAS ÓLEO": trocasOleo.filter((t) => Number(t.veiculoId) === Number(v.id)).length,
           "KM ATUAL": Number(v.kmAtual || 0).toLocaleString("pt-BR"),
         })),
       };
@@ -147,15 +132,15 @@ export function construirRelatorio(codigo, contexto = {}) {
     case "R06": {
       const porTipo = {};
       abastecimentos.forEach((a) => {
-        const tipo = a.tipo || "OUTROS";
-        if (!porTipo[tipo]) porTipo[tipo] = { qtd: 0, valor: 0 };
-        porTipo[tipo].qtd += Number(a.quantidade || 0);
-        porTipo[tipo].valor += Number(a.valorTotal || 0);
+        const t = a.tipo || "OUTROS";
+        if (!porTipo[t]) porTipo[t] = { qtd: 0, valor: 0 };
+        porTipo[t].qtd += Number(a.quantidade || 0);
+        porTipo[t].valor += Number(a.valorTotal || 0);
       });
       return {
         colunas: ["COMBUSTÍVEL", "VOLUME", "VALOR TOTAL"],
-        linhas: Object.entries(porTipo).map(([tipo, info]) => ({
-          COMBUSTÍVEL: tipo,
+        linhas: Object.entries(porTipo).map(([t, info]) => ({
+          COMBUSTÍVEL: t,
           VOLUME: info.qtd.toLocaleString("pt-BR"),
           "VALOR TOTAL": normalizarMoeda(info.valor, moeda, taxaEur),
         })),
@@ -169,13 +154,13 @@ export function construirRelatorio(codigo, contexto = {}) {
         colunas: ["CATEGORIA", "LANÇAMENTOS", "VOLUME", "VALOR TOTAL"],
         linhas: [
           {
-            CATEGORIA: "Combustão (Diesel / Gasolina)",
+            CATEGORIA: "Combustão",
             LANÇAMENTOS: combustao.length,
             VOLUME: somar(combustao, "quantidade").toLocaleString("pt-BR"),
             "VALOR TOTAL": normalizarMoeda(somar(combustao, "valorTotal"), moeda, taxaEur),
           },
           {
-            CATEGORIA: "Elétrica (kWh)",
+            CATEGORIA: "Elétrica",
             LANÇAMENTOS: eletrica.length,
             VOLUME: somar(eletrica, "quantidade").toLocaleString("pt-BR"),
             "VALOR TOTAL": normalizarMoeda(somar(eletrica, "valorTotal"), moeda, taxaEur),
@@ -186,79 +171,76 @@ export function construirRelatorio(codigo, contexto = {}) {
 
     case "R08":
       return {
-        colunas: ["PLACA", "ABASTECIMENTOS", "VALOR TOTAL", "MÉDIA POR LANÇAMENTO"],
+        colunas: ["PLACA", "ABASTECIMENTOS", "VALOR TOTAL", "MÉDIA"],
         linhas: veiculos.map((v) => {
           const itens = abastecimentos.filter((a) => Number(a.veiculoId) === Number(v.id));
           const total = somar(itens, "valorTotal");
-          const media = itens.length > 0 ? total / itens.length : 0;
           return {
             PLACA: v.placa,
             ABASTECIMENTOS: itens.length,
             "VALOR TOTAL": normalizarMoeda(total, moeda, taxaEur),
-            "MÉDIA POR LANÇAMENTO": normalizarMoeda(media, moeda, taxaEur),
+            MÉDIA: normalizarMoeda(itens.length ? total / itens.length : 0, moeda, taxaEur),
           };
         }),
       };
 
     case "R09":
       return {
-        colunas: ["EMPRESA ID", "TOTAL LANÇAMENTOS", "VOLUME TOTAL", "CUSTO COMBUSTÍVEL"],
+        colunas: ["EMPRESA ID", "LANÇAMENTOS", "VOLUME", "CUSTO COMBUSTÍVEL"],
         linhas: [
           {
             "EMPRESA ID": empresaId,
-            "TOTAL LANÇAMENTOS": abastecimentos.length,
-            "VOLUME TOTAL": somar(abastecimentos, "quantidade").toLocaleString("pt-BR"),
+            LANÇAMENTOS: abastecimentos.length,
+            VOLUME: somar(abastecimentos, "quantidade").toLocaleString("pt-BR"),
             "CUSTO COMBUSTÍVEL": normalizarMoeda(somar(abastecimentos, "valorTotal"), moeda, taxaEur),
           },
         ],
       };
 
-    case "R10": {
-      const linhas = [
-        ...manutencoes.map((m) => ({
-          DATA: m.data || "—",
-          PLACA: placaDe(m.veiculoId),
-          TIPO: "Manutenção",
-          DESCRIÇÃO: m.descricao || "—",
-          VALOR: normalizarMoeda(m.valorTotal, moeda, taxaEur),
-        })),
-        ...trocasOleo.map((t) => ({
-          DATA: t.dataTroca || "—",
-          PLACA: placaDe(t.veiculoId),
-          TIPO: "Troca de Óleo",
-          DESCRIÇÃO: t.oleo || "—",
-          VALOR: normalizarMoeda(t.valorTotal, moeda, taxaEur),
-        })),
-        ...baterias.map((b) => ({
-          DATA: b.data || "—",
-          PLACA: placaDe(b.veiculoId),
-          TIPO: "Bateria",
-          DESCRIÇÃO: `${b.marca || ""} ${b.amperagem || ""}`.trim(),
-          VALOR: normalizarMoeda(b.valorTotal, moeda, taxaEur),
-        })),
-      ];
+    case "R10":
       return {
         colunas: ["DATA", "PLACA", "TIPO", "DESCRIÇÃO", "VALOR"],
-        linhas,
+        linhas: [
+          ...manutencoes.map((m) => ({
+            DATA: m.data || "—",
+            PLACA: placaDe(m.veiculoId),
+            TIPO: "Manutenção",
+            DESCRIÇÃO: m.descricao || "—",
+            VALOR: normalizarMoeda(m.valorTotal, moeda, taxaEur),
+          })),
+          ...trocasOleo.map((t) => ({
+            DATA: t.dataTroca || "—",
+            PLACA: placaDe(t.veiculoId),
+            TIPO: "Óleo",
+            DESCRIÇÃO: t.oleo || "—",
+            VALOR: normalizarMoeda(t.valorTotal, moeda, taxaEur),
+          })),
+          ...baterias.map((b) => ({
+            DATA: b.data || "—",
+            PLACA: placaDe(b.veiculoId),
+            TIPO: "Bateria",
+            DESCRIÇÃO: `${b.marca || ""} ${b.amperagem || ""}`.trim(),
+            VALOR: normalizarMoeda(b.valorTotal, moeda, taxaEur),
+          })),
+        ],
       };
-    }
 
     case "R11":
       return {
         colunas: ["TIPO", "QUANTIDADE", "VALOR TOTAL"],
         linhas: [
           {
-            TIPO: "Trocas de Óleo (Preventiva)",
+            TIPO: "Trocas de Óleo",
             QUANTIDADE: trocasOleo.length,
             "VALOR TOTAL": normalizarMoeda(somar(trocasOleo, "valorTotal"), moeda, taxaEur),
           },
           {
-            TIPO: "Manutenções / Revisões",
+            TIPO: "Manutenções",
             QUANTIDADE: manutencoes.length,
             "VALOR TOTAL": normalizarMoeda(somar(manutencoes, "valorTotal"), moeda, taxaEur),
           },
           {
-            TIPO: "Multas / Infrações",
+            TIPO: "Multas",
             QUANTIDADE: multas.length,
             "VALOR TOTAL": normalizarMoeda(somar(multas, "valorTotal"), moeda, taxaEur),
           },
@@ -267,11 +249,10 @@ export function construirRelatorio(codigo, contexto = {}) {
 
     case "R12":
       return {
-        colunas: ["CÓDIGO", "PLACA", "MOTORISTA", "STATUS", "OCORRÊNCIAS"],
+        colunas: ["CÓDIGO", "PLACA", "STATUS", "OCORRÊNCIAS"],
         linhas: solicitacoes.map((s) => ({
           CÓDIGO: s.codigo || `SOL-${s.id}`,
           PLACA: placaDe(s.veiculoId),
-          MOTORISTA: motoristaDe(s.motoristaId),
           STATUS: s.status || "—",
           OCORRÊNCIAS: s.ocorrencias || "Sem ocorrência",
         })),
@@ -279,13 +260,12 @@ export function construirRelatorio(codigo, contexto = {}) {
 
     case "R13":
       return {
-        colunas: ["PLACA", "DATA", "VALOR BEM", "VIDA ÚTIL", "DEPRECIAÇÃO ANUAL"],
+        colunas: ["PLACA", "VALOR BEM", "VIDA ÚTIL", "ANUAL"],
         linhas: depreciacoes.map((d) => ({
           PLACA: placaDe(d.veiculoId),
-          DATA: d.data || "—",
           "VALOR BEM": normalizarMoeda(d.valorBem, moeda, taxaEur),
           "VIDA ÚTIL": `${d.vida || 0} anos`,
-          "DEPRECIAÇÃO ANUAL": normalizarMoeda(d.anual, moeda, taxaEur),
+          ANUAL: normalizarMoeda(d.anual, moeda, taxaEur),
         })),
       };
 
@@ -302,7 +282,7 @@ export function construirRelatorio(codigo, contexto = {}) {
 
     case "R15":
       return {
-        colunas: ["PLACA", "KM ATUAL", "COMBUSTÍVEL", "MANUTENÇÃO + OUTROS", "CUSTO / KM"],
+        colunas: ["PLACA", "KM ATUAL", "COMBUSTÍVEL", "OUTROS", "CUSTO / KM"],
         linhas: veiculos.map((v) => {
           const id = Number(v.id);
           const comb = somar(abastecimentos.filter((a) => Number(a.veiculoId) === id), "valorTotal");
@@ -314,13 +294,12 @@ export function construirRelatorio(codigo, contexto = {}) {
             somar(encargos.filter((e) => Number(e.veiculoId) === id), "valorTotal") +
             somar(multas.filter((m) => Number(m.veiculoId) === id), "valorTotal");
           const km = Number(v.kmAtual || 0);
-          const custoKm = km > 0 ? (comb + outros) / km : 0;
           return {
             PLACA: v.placa,
             "KM ATUAL": km.toLocaleString("pt-BR"),
             COMBUSTÍVEL: normalizarMoeda(comb, moeda, taxaEur),
-            "MANUTENÇÃO + OUTROS": normalizarMoeda(outros, moeda, taxaEur),
-            "CUSTO / KM": normalizarMoeda(custoKm, moeda, taxaEur),
+            OUTROS: normalizarMoeda(outros, moeda, taxaEur),
+            "CUSTO / KM": normalizarMoeda(km > 0 ? (comb + outros) / km : 0, moeda, taxaEur),
           };
         }),
       };
@@ -333,4 +312,46 @@ export function construirRelatorio(codigo, contexto = {}) {
           PLACA: placaDe(p.veiculoId),
           POSIÇÃO: p.posicao || "—",
           "MARCA / MEDIDA": `${p.marca || ""} ${p.medida || ""}`.trim() || "—",
-          VALOR: normalizarMoeda(p.valor
+          VALOR: normalizarMoeda(p.valorTotal, moeda, taxaEur),
+        })),
+      };
+
+    case "R17":
+      return {
+        colunas: ["EMPRESA ID", "VEÍCULOS", "MOTORISTAS", "SOLICITAÇÕES", "BAIXAS"],
+        linhas: [
+          {
+            "EMPRESA ID": empresaId,
+            VEÍCULOS: veiculos.length,
+            MOTORISTAS: motoristas.length,
+            SOLICITAÇÕES: solicitacoes.length,
+            BAIXAS: baixas.length,
+          },
+        ],
+      };
+
+    case "R18":
+    default: {
+      const totalComb = somar(abastecimentos, "valorTotal");
+      const totalManut =
+        somar(manutencoes, "valorTotal") +
+        somar(trocasOleo, "valorTotal") +
+        somar(pneus, "valorTotal") +
+        somar(baterias, "valorTotal") +
+        somar(encargos, "valorTotal") +
+        somar(multas, "valorTotal");
+      return {
+        colunas: ["INDICADOR", "VALOR"],
+        linhas: [
+          { INDICADOR: "Veículos ativos", VALOR: veiculos.length },
+          { INDICADOR: "Motoristas", VALOR: motoristas.length },
+          { INDICADOR: "Total Combustível", VALOR: normalizarMoeda(totalComb, moeda, taxaEur) },
+          { INDICADOR: "Total Manutenção / Outros", VALOR: normalizarMoeda(totalManut, moeda, taxaEur) },
+          { INDICADOR: "Custo Consolidado", VALOR: normalizarMoeda(totalComb + totalManut, moeda, taxaEur) },
+        ],
+      };
+    }
+  }
+}
+
+export const montarRelatorio = construirRelatorio;
