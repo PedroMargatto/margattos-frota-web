@@ -1,180 +1,253 @@
-import React, { useMemo, useState } from "react";
-import { CATALOGO_R01_R18, gerarRelatorio } from "../services/geradorRelatorios";
-import { exportarRelatorioCsv } from "../services/exportarCsv";
-import "./relatoriosPreview.css";
+import React, { useEffect, useMemo, useState } from "react";
+import {
+  CATALOGO_RELATORIOS,
+  construirRelatorio,
+} from "./relatorios/relatoriosBuilders";
+
+function escaparCsv(valor) {
+  const texto = String(valor ?? "");
+  const escapado = texto.replace(/"/g, '""');
+  return `"${escapado}"`;
+}
 
 export default function RelatoriosCatalogoPanel({
-  dao,
-  empresaId,
-  versaoDados,
+  codigoInicial = "R01",
   moeda = "BRL",
+  taxaEur = 0.16,
+  empresaId = 10,
+  dadosFrota = {},
+  onFechar,
 }) {
-  const [codigoSelecionado, setCodigoSelecionado] = useState(null);
-  const [filtro, setFiltro] = useState("");
-  const [apenasFiltrados, setApenasFiltrados] = useState(true);
+  const [codigoAtivo, setCodigoAtivo] = useState(codigoInicial || "R01");
+  const [busca, setBusca] = useState("");
+  const [exportarApenasFiltro, setExportarApenasFiltro] = useState(true);
 
-  const moedaAtiva = moeda === "EUR" ? "EUR" : "BRL";
+  useEffect(() => {
+    if (codigoInicial) {
+      setCodigoAtivo(String(codigoInicial).toUpperCase());
+    }
+  }, [codigoInicial]);
 
-  const relatorios = useMemo(() => {
-    void versaoDados;
-    const doDao =
-      dao?.getCatalogoRelatorios?.(empresaId) ||
-      dao?.listarCatalogoRelatorios?.(empresaId);
-    return Array.isArray(doDao) && doDao.length > 0 ? doDao : CATALOGO_R01_R18;
-  }, [dao, empresaId, versaoDados]);
+  const metaRelatorio = useMemo(
+    () =>
+      CATALOGO_RELATORIOS.find((item) => item.codigo === codigoAtivo) ||
+      CATALOGO_RELATORIOS[0],
+    [codigoAtivo]
+  );
 
-  const preview = useMemo(() => {
-    void versaoDados;
-    if (!codigoSelecionado) return null;
-    return gerarRelatorio(codigoSelecionado, dao, {
-      empresaId,
-      moeda: moedaAtiva,
-    });
-  }, [codigoSelecionado, dao, empresaId, moedaAtiva, versaoDados]);
+  const relatorioBase = useMemo(
+    () =>
+      construirRelatorio(codigoAtivo, {
+        dadosFrota,
+        empresaId,
+        moeda,
+        taxaEur,
+      }),
+    [codigoAtivo, dadosFrota, empresaId, moeda, taxaEur]
+  );
 
   const linhasFiltradas = useMemo(() => {
-    if (!preview) return [];
-    const termo = filtro.trim().toLowerCase();
-    if (!termo) return preview.linhas;
-
-    return preview.linhas.filter((linha) =>
-      linha.some((celula) =>
-        String(celula ?? "").toLowerCase().includes(termo)
+    const termo = busca.trim().toLowerCase();
+    const linhas = relatorioBase.linhas || [];
+    if (!termo) return linhas;
+    return linhas.filter((linha) =>
+      Object.values(linha).some((valor) =>
+        String(valor ?? "").toLowerCase().includes(termo)
       )
     );
-  }, [preview, filtro]);
+  }, [relatorioBase.linhas, busca]);
 
-  const linhasParaExportar = useMemo(() => {
-    if (!preview) return [];
-    return apenasFiltrados ? linhasFiltradas : preview.linhas;
-  }, [preview, apenasFiltrados, linhasFiltradas]);
+  const exportarCsv = () => {
+    const colunas = relatorioBase.colunas || [];
+    const linhasParaExportar = exportarApenasFiltro
+      ? linhasFiltradas
+      : relatorioBase.linhas || [];
 
-  function handleAbrirRelatorio(codigo) {
-    setFiltro("");
-    setApenasFiltrados(true);
-    setCodigoSelecionado(codigo);
-  }
+    const cabecalho = colunas.map(escaparCsv).join(";");
+    const corpo = linhasParaExportar.map((linha) =>
+      colunas.map((col) => escaparCsv(linha[col])).join(";")
+    );
+    const conteudo = [cabecalho, ...corpo].join("\n");
 
-  function handleExportarCsv() {
-    if (!preview) return;
-    exportarRelatorioCsv({
-      codigo: preview.codigo,
-      titulo: preview.titulo,
-      colunas: preview.colunas,
-      linhas: linhasParaExportar,
-      empresaId: preview.empresaId,
+    const blob = new Blob(["\uFEFF" + conteudo], {
+      type: "text/csv;charset=utf-8;",
     });
-  }
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${codigoAtivo.toLowerCase()}-empresa-${empresaId}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const totalBase = (relatorioBase.linhas || []).length;
 
   return (
-    <section className="relatorios-panel" aria-label="Catálogo de relatórios">
-      <div className="relatorios-grid">
-        {relatorios.map((rel) => {
-          const ativo = rel.codigo === codigoSelecionado;
+    <section className="panel" style={{ display: "grid", gap: 16 }}>
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(auto-fill, minmax(210px, 1fr))",
+          gap: 10,
+        }}
+      >
+        {CATALOGO_RELATORIOS.map((item) => {
+          const ativo = item.codigo === codigoAtivo;
           return (
             <button
-              key={rel.codigo}
+              key={item.codigo}
               type="button"
-              className={`relatorio-card-btn ${ativo ? "is-active" : ""}`}
-              onClick={() => handleAbrirRelatorio(rel.codigo)}
+              onClick={() => setCodigoAtivo(item.codigo)}
+              style={{
+                textAlign: "left",
+                padding: "12px 14px",
+                borderRadius: 10,
+                cursor: "pointer",
+                border: ativo ? "2px solid #2563eb" : "1px solid var(--borda)",
+                background: ativo ? "#eff6ff" : "#ffffff",
+                color: "#0f172a",
+                display: "grid",
+                gap: 4,
+              }}
             >
-              <strong>{rel.codigo}</strong>
-              <span>{rel.titulo}</span>
+              <strong style={{ fontSize: "0.95rem" }}>{item.codigo}</strong>
+              <span style={{ fontSize: "0.85rem", color: "#475569" }}>
+                {item.titulo}
+              </span>
             </button>
           );
         })}
       </div>
 
-      {preview && (
-        <div className="relatorio-preview" role="region" aria-live="polite">
-          <header className="relatorio-preview-header">
-            <div className="relatorio-preview-meta">
-              <h3>
-                {preview.codigo} — {preview.titulo}
-              </h3>
-              <small>
-                Empresa #{preview.empresaId ?? "-"} • Moeda {preview.moeda || moedaAtiva} •
-                Exibindo {linhasFiltradas.length} de {preview.linhas.length} linha(s)
-              </small>
-            </div>
+      <div
+        className="panel"
+        style={{
+          background: "#f8fafc",
+          border: "1px solid var(--borda)",
+          display: "grid",
+          gap: 14,
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: 12,
+          }}
+        >
+          <div>
+            <h2 style={{ margin: 0, fontSize: "1.15rem" }}>
+              {metaRelatorio.codigo} — {metaRelatorio.titulo}
+            </h2>
+            <p className="muted" style={{ margin: "4px 0 0" }}>
+              Empresa #{empresaId} · Moeda {moeda} · Exibindo{" "}
+              <strong>{linhasFiltradas.length}</strong> de{" "}
+              <strong>{totalBase}</strong> linha(s)
+            </p>
+          </div>
 
-            <div className="relatorio-acoes no-print">
+          <div
+            className="no-print"
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "center",
+              gap: 8,
+            }}
+          >
+            <input
+              type="text"
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+              placeholder="Filtrar placa, status, valor..."
+              style={{
+                padding: "8px 12px",
+                borderRadius: 8,
+                border: "1px solid var(--borda)",
+                background: "#ffffff",
+                minWidth: 210,
+              }}
+            />
+
+            <label
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 6,
+                fontSize: "0.85rem",
+                cursor: "pointer",
+              }}
+            >
               <input
-                type="search"
-                className="relatorio-filtro"
-                placeholder="Filtrar placa, status, valor..."
-                value={filtro}
-                onChange={(e) => setFiltro(e.target.value)}
+                type="checkbox"
+                checked={exportarApenasFiltro}
+                onChange={(e) => setExportarApenasFiltro(e.target.checked)}
               />
+              Exportar filtro
+            </label>
 
-              <label className="relatorio-check">
-                <input
-                  type="checkbox"
-                  checked={apenasFiltrados}
-                  onChange={(e) => setApenasFiltrados(e.target.checked)}
-                />
-                <span>Exportar filtro</span>
-              </label>
+            <button type="button" className="btn-primary" onClick={exportarCsv}>
+              Exportar CSV
+            </button>
 
-              <button
-                type="button"
-                className="btn-exportar-csv"
-                onClick={handleExportarCsv}
-              >
-                Exportar CSV
-              </button>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => window.print()}
+            >
+              Imprimir / PDF
+            </button>
 
-              <button
-                type="button"
-                className="btn-imprimir"
-                onClick={() => window.print()}
-              >
-                Imprimir / PDF
-              </button>
-
-              <button
-                type="button"
-                className="btn-fechar"
-                onClick={() => setCodigoSelecionado(null)}
-              >
+            {onFechar && (
+              <button type="button" className="btn-secondary" onClick={onFechar}>
                 Fechar
               </button>
-            </div>
-          </header>
-
-          <div className="relatorio-tabela-wrap">
-            <table className="relatorio-tabela">
-              <thead>
-                <tr>
-                  {preview.colunas.map((col, i) => (
-                    <th key={`${col}-${i}`}>{col}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {linhasFiltradas.length === 0 ? (
-                  <tr>
-                    <td
-                      colSpan={preview.colunas.length}
-                      className="relatorio-vazio"
-                    >
-                      Nenhum registro encontrado para o filtro atual.
-                    </td>
-                  </tr>
-                ) : (
-                  linhasFiltradas.map((linha, idx) => (
-                    <tr key={idx}>
-                      {linha.map((celula, cIdx) => (
-                        <td key={cIdx}>{String(celula ?? "")}</td>
-                      ))}
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+            )}
           </div>
         </div>
-      )}
+
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                {(relatorioBase.colunas || []).map((coluna) => (
+                  <th key={coluna}>{coluna}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {linhasFiltradas.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={Math.max(1, (relatorioBase.colunas || []).length)}
+                    style={{ textAlign: "center", color: "var(--muted)" }}
+                  >
+                    Nenhum registro encontrado para o filtro atual.
+                  </td>
+                </tr>
+              ) : (
+                linhasFiltradas.map((linha, idx) => (
+                  <tr key={`${codigoAtivo}-${idx}`}>
+                    {(relatorioBase.colunas || []).map((coluna, cIdx) => (
+                      <td key={`${coluna}-${cIdx}`}>
+                        {cIdx === 0 ? (
+                          <strong>{linha[coluna]}</strong>
+                        ) : (
+                          linha[coluna]
+                        )}
+                      </td>
+                    ))}
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
     </section>
   );
 }
