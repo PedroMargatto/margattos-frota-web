@@ -21,6 +21,7 @@ import {
 } from "./auth/SaasIntegracaoGuard";
 
 const STORAGE_KEY_OPERACAO = "margatto_frotas_operacao_v1";
+const STORAGE_KEY_BACKUPS = "margatto_frotas_backups_v1";
 const ENDPOINT_CONVITE_EMAIL = import.meta?.env?.VITE_CONVITE_EMAIL_URL || "";
 
 const PERFIS_USUARIO = [
@@ -190,6 +191,7 @@ function normalizarEmpresasSaas(lista) {
         ].filter(Boolean)
       )
     );
+    const acessoPausado = Boolean(emp.acessoPausado) || emp.status === "PAUSADA";
     return {
       ...emp,
       id: codigoId,
@@ -202,6 +204,8 @@ function normalizarEmpresasSaas(lista) {
       responsaveis: Array.isArray(emp.responsaveis) ? emp.responsaveis : [],
       nivel: [1, 2, 3].includes(nivelInferido) ? nivelInferido : 3,
       nivelAtivo: emp.nivelAtivo !== undefined ? Boolean(emp.nivelAtivo) : emp.status !== "SUSPENSA",
+      acessoPausado,
+      status: acessoPausado ? "PAUSADA" : emp.status || "ATIVA",
       convite: emp.convite || null,
     };
   });
@@ -303,12 +307,24 @@ function AppConteudo() {
     const inicial = carregarEstadoSaasInicial();
     return { ...inicial, empresas: normalizarEmpresasSaas(inicial.empresas) };
   });
+  const [backupsPorEmpresa, setBackupsPorEmpresa] = useState(() => {
+    try {
+      const salvo = localStorage.getItem(STORAGE_KEY_BACKUPS);
+      if (salvo) {
+        const parsed = JSON.parse(salvo);
+        if (parsed && typeof parsed === "object") return parsed;
+      }
+    } catch {
+      // Ignora erro de localStorage
+    }
+    return {};
+  });
   const [logado, setLogado] = useState(false);
   const [modalLoginAberto, setModalLoginAberto] = useState(false);
   const [destinoPosLogin, setDestinoPosLogin] = useState({ modulo: "veiculos", aba: "operacao" });
   const [idEmpresaLogin, setIdEmpresaLogin] = useState("");
-  const [usuarioLogin, setUsuarioLogin] = useState("gestor@margatto.com.br");
-  const [senhaLogin, setSenhaLogin] = useState("••••••••");
+  const [usuarioLogin, setUsuarioLogin] = useState("");
+  const [senhaLogin, setSenhaLogin] = useState("");
   const [perfilLogado, setPerfilLogado] = useState("super_admin");
   const [erroLogin, setErroLogin] = useState("");
   const [abaDemo, setAbaDemo] = useState("visao");
@@ -459,6 +475,14 @@ function AppConteudo() {
     salvarEstadoSaas(saasState);
   }, [saasState]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY_BACKUPS, JSON.stringify(backupsPorEmpresa));
+    } catch {
+      // Ignora erro de cota
+    }
+  }, [backupsPorEmpresa]);
+
   const empresaEfetivaId = useMemo(() => {
     const fallbackId = empresasDisponiveis[0]?.id ?? "012026";
     const resolvida = empresaEfetiva(empresaId);
@@ -535,6 +559,7 @@ function AppConteudo() {
         responsaveis: [],
         nivel: 1,
         nivelAtivo: true,
+        acessoPausado: false,
         planoCodigo: "NIVEL_1",
         status: "ATIVA",
       },
@@ -734,6 +759,10 @@ function AppConteudo() {
       setAbaAtiva("saas");
     } else {
       const empAlvo = buscarEmpresaPorCodigo(empresasDisponiveis, idEmpresaLogin);
+      if (empAlvo && (empAlvo.acessoPausado || empAlvo.status === "PAUSADA")) {
+        setErroLogin("Acesso da empresa pausado. Contacte o Gestor do Sistema para regularização.");
+        return;
+      }
       const validacao = validarAcessoEmpresa(empAlvo);
       if (!validacao.ok) {
         setErroLogin(empAlvo ? validacao.motivo : "ID / EMPRESA inválido ou não encontrado.");
@@ -784,6 +813,209 @@ function AppConteudo() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  const montarSnapshotEmpresa = (emp) => {
+    const aliases = new Set(
+      [emp.id, emp.codigoId, ...(Array.isArray(emp.idsAnteriores) ? emp.idsAnteriores : [])]
+        .filter(Boolean)
+        .map(String)
+    );
+    const filtrar = (lista) => (lista || []).filter((item) => aliases.has(String(item.empresaId)));
+
+    const dadosEmpresa = {
+      veiculos: filtrar(frotaBase.veiculos),
+      abastecimentos: filtrar(frotaBase.abastecimentos),
+      trocasOleo: filtrar(frotaBase.trocasOleo),
+      manutencoes: filtrar(frotaBase.manutencoes),
+      pneus: filtrar(frotaBase.pneus),
+      baterias: filtrar(frotaBase.baterias),
+      encargosVeiculo: filtrar(frotaBase.encargosVeiculo),
+      depreciacoes: filtrar(frotaBase.depreciacoes),
+      multas: filtrar(frotaBase.multas),
+      baixasVeiculos: filtrar(frotaBase.baixasVeiculos),
+      motoristas: filtrar(frotaBase.motoristas),
+      solicitacoesViagem: filtrar(frotaBase.solicitacoesViagem),
+    };
+
+    const usuariosEmpresaSnap = filtrar(usuarios);
+    const funcionariosEmpresaSnap = filtrar(saasState.funcionarios || []);
+    const totalLancamentos =
+      dadosEmpresa.abastecimentos.length +
+      dadosEmpresa.trocasOleo.length +
+      dadosEmpresa.manutencoes.length +
+      dadosEmpresa.pneus.length +
+      dadosEmpresa.baterias.length +
+      dadosEmpresa.encargosVeiculo.length +
+      dadosEmpresa.depreciacoes.length +
+      dadosEmpresa.multas.length;
+
+    return {
+      id: `bkp-${emp.id}-${Date.now()}`,
+      versao: "1.0",
+      criadoEm: new Date().toISOString(),
+      empresaId: String(emp.id),
+      empresa: emp,
+      dadosEmpresa,
+      usuarios: usuariosEmpresaSnap,
+      funcionarios: funcionariosEmpresaSnap,
+      resumo: {
+        veiculos: dadosEmpresa.veiculos.length,
+        lancamentos: totalLancamentos,
+      },
+    };
+  };
+
+  const baixarArquivoSnapshot = (snap) => {
+    const blob = new Blob([JSON.stringify(snap, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const codigo = snap.empresa?.codigoId || snap.empresaId;
+    a.href = url;
+    a.download = `backup-empresa-${codigo}-${snap.criadoEm.slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleFazerBackupEmpresa = (idEmp) => {
+    if (!isSuperAdmin) return;
+    const emp = empresasDisponiveis.find((e) => String(e.id) === String(idEmp));
+    if (!emp) return;
+    const snap = montarSnapshotEmpresa(emp);
+    const chave = String(emp.codigoId || emp.id);
+
+    setBackupsPorEmpresa((prev) => ({
+      ...prev,
+      [chave]: [snap, ...(prev[chave] || [])].slice(0, 15),
+    }));
+    baixarArquivoSnapshot(snap);
+    notificar(`Backup gerado e baixado para ${emp.nome} (ID ${chave}).`);
+  };
+
+  const handleRestaurarBackupEmpresa = (snap) => {
+    if (!isSuperAdmin || !snap?.empresa) return;
+    const empSnap = snap.empresa;
+    const codigoAlvo = String(empSnap.codigoId || empSnap.id || snap.empresaId);
+    const aliases = new Set(
+      [empSnap.id, empSnap.codigoId, ...(Array.isArray(empSnap.idsAnteriores) ? empSnap.idsAnteriores : [])]
+        .filter(Boolean)
+        .map(String)
+    );
+
+    setSaasState((prev) => {
+      const atuais = normalizarEmpresasSaas(prev.empresas);
+      const existe = atuais.some((e) => aliases.has(String(e.id)) || aliases.has(String(e.codigoId)));
+      const empresaRestaurada = {
+        ...empSnap,
+        id: codigoAlvo,
+        codigoId: codigoAlvo,
+        acessoPausado: false,
+        status: "ATIVA",
+      };
+      const empresasAtualizadas = existe
+        ? atuais.map((e) =>
+            aliases.has(String(e.id)) || aliases.has(String(e.codigoId)) ? empresaRestaurada : e
+          )
+        : [empresaRestaurada, ...atuais];
+
+      const funcsSemAlvo = (prev.funcionarios || []).filter((f) => !aliases.has(String(f.empresaId)));
+      const funcsRestaurados = (snap.funcionarios || []).map((f) => ({ ...f, empresaId: codigoAlvo }));
+
+      return {
+        ...prev,
+        empresas: empresasAtualizadas,
+        funcionarios: [...funcsRestaurados, ...funcsSemAlvo],
+      };
+    });
+
+    const removerAliases = (lista) => (lista || []).filter((i) => !aliases.has(String(i.empresaId)));
+    const remapear = (lista) => (lista || []).map((i) => ({ ...i, empresaId: codigoAlvo }));
+    const d = snap.dadosEmpresa || {};
+
+    setFrotaBase((prev) => ({
+      veiculos: [...remapear(d.veiculos), ...removerAliases(prev.veiculos)],
+      abastecimentos: [...remapear(d.abastecimentos), ...removerAliases(prev.abastecimentos)],
+      trocasOleo: [...remapear(d.trocasOleo), ...removerAliases(prev.trocasOleo)],
+      manutencoes: [...remapear(d.manutencoes), ...removerAliases(prev.manutencoes)],
+      pneus: [...remapear(d.pneus), ...removerAliases(prev.pneus)],
+      baterias: [...remapear(d.baterias), ...removerAliases(prev.baterias)],
+      encargosVeiculo: [...remapear(d.encargosVeiculo), ...removerAliases(prev.encargosVeiculo)],
+      depreciacoes: [...remapear(d.depreciacoes), ...removerAliases(prev.depreciacoes)],
+      multas: [...remapear(d.multas), ...removerAliases(prev.multas)],
+      baixasVeiculos: [...remapear(d.baixasVeiculos), ...removerAliases(prev.baixasVeiculos)],
+      motoristas: [...remapear(d.motoristas), ...removerAliases(prev.motoristas)],
+      solicitacoesViagem: [...remapear(d.solicitacoesViagem), ...removerAliases(prev.solicitacoesViagem)],
+    }));
+
+    setUsuarios((prev) => [...remapear(snap.usuarios), ...removerAliases(prev)]);
+    setEmpresaId(codigoAlvo);
+    notificar(`Empresa ${empSnap.nome} (ID ${codigoAlvo}) restaurada com sucesso.`);
+  };
+
+  const handleImportarBackupJson = (parsed) => {
+    if (!isSuperAdmin) return;
+    if (!parsed || !parsed.empresa || !parsed.dadosEmpresa) {
+      notificar("Ficheiro JSON inválido para restauro de empresa.");
+      return;
+    }
+    handleRestaurarBackupEmpresa(parsed);
+  };
+
+  const handlePausarAcessoEmpresa = (idEmp, pausar) => {
+    if (!isSuperAdmin) return;
+    setSaasState((prev) => ({
+      ...prev,
+      empresas: normalizarEmpresasSaas(prev.empresas).map((emp) =>
+        String(emp.id) === String(idEmp)
+          ? {
+              ...emp,
+              acessoPausado: Boolean(pausar),
+              status: pausar ? "PAUSADA" : "ATIVA",
+              pausadoEm: pausar ? new Date().toISOString() : null,
+            }
+          : emp
+      ),
+    }));
+    notificar(pausar ? `Acesso da empresa ${idEmp} pausado.` : `Acesso da empresa ${idEmp} reativado.`);
+  };
+
+  const handleExcluirEmpresaSistema = (emp, { baixarBackup = true } = {}) => {
+    if (!isSuperAdmin || !emp) return;
+    if (baixarBackup) {
+      const snap = montarSnapshotEmpresa(emp);
+      baixarArquivoSnapshot(snap);
+    }
+    const aliases = new Set(
+      [emp.id, emp.codigoId, ...(Array.isArray(emp.idsAnteriores) ? emp.idsAnteriores : [])]
+        .filter(Boolean)
+        .map(String)
+    );
+
+    setSaasState((prev) => ({
+      ...prev,
+      empresas: normalizarEmpresasSaas(prev.empresas).filter(
+        (e) => !aliases.has(String(e.id)) && !aliases.has(String(e.codigoId))
+      ),
+      funcionarios: (prev.funcionarios || []).filter((f) => !aliases.has(String(f.empresaId))),
+    }));
+
+    const limpar = (lista) => (lista || []).filter((i) => !aliases.has(String(i.empresaId)));
+    setFrotaBase((prev) => ({
+      veiculos: limpar(prev.veiculos),
+      abastecimentos: limpar(prev.abastecimentos),
+      trocasOleo: limpar(prev.trocasOleo),
+      manutencoes: limpar(prev.manutencoes),
+      pneus: limpar(prev.pneus),
+      baterias: limpar(prev.baterias),
+      encargosVeiculo: limpar(prev.encargosVeiculo),
+      depreciacoes: limpar(prev.depreciacoes),
+      multas: limpar(prev.multas),
+      baixasVeiculos: limpar(prev.baixasVeiculos),
+      motoristas: limpar(prev.motoristas),
+      solicitacoesViagem: limpar(prev.solicitacoesViagem),
+    }));
+    setUsuarios((prev) => limpar(prev));
+    notificar(`Empresa ${emp.nome} excluída.`);
+  };
+
   const handleCadastrarEmpresaSistema = (novaEmpresa) => {
     if (!isSuperAdmin) return;
     const nivel = [1, 2, 3].includes(Number(novaEmpresa.nivel)) ? Number(novaEmpresa.nivel) : 1;
@@ -799,6 +1031,7 @@ function AppConteudo() {
       planoCodigo,
       limiteVeiculos: NIVEIS_ACESSO_EMPRESA[nivel].limiteVeiculos,
       nivelAtivo: false,
+      acessoPausado: false,
       status: "ATIVA",
       convite: null,
     };
@@ -1821,13 +2054,8 @@ function AppConteudo() {
                   <select
                     value={perfilLogado}
                     onChange={(e) => {
-                      const val = e.target.value;
-                      setPerfilLogado(val);
+                      setPerfilLogado(e.target.value);
                       setErroLogin("");
-                      if (val === "super_admin") setUsuarioLogin("gestor@margatto.com.br");
-                      else if (val === "diretor") setUsuarioLogin("diretor@margatto.com.br");
-                      else if (val === "gerente") setUsuarioLogin("gerente@margatto.com.br");
-                      else setUsuarioLogin("executor@margatto.com.br");
                     }}
                     style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }}
                   >
@@ -1853,12 +2081,12 @@ function AppConteudo() {
 
                 <label style={{ display: "grid", gap: 4, fontSize: "0.9rem", fontWeight: 600 }}>
                   E-mail
-                  <input type="text" value={usuarioLogin} onChange={(e) => setUsuarioLogin(e.target.value)} style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }} />
+                  <input type="text" required value={usuarioLogin} onChange={(e) => setUsuarioLogin(e.target.value)} placeholder="seu@email.com" style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }} />
                 </label>
 
                 <label style={{ display: "grid", gap: 4, fontSize: "0.9rem", fontWeight: 600 }}>
                   Senha
-                  <input type="password" value={senhaLogin} onChange={(e) => setSenhaLogin(e.target.value)} style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }} />
+                  <input type="password" required value={senhaLogin} onChange={(e) => setSenhaLogin(e.target.value)} placeholder="Digite sua senha" style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }} />
                 </label>
               </div>
               {erroLogin && <p style={{ color: "#b91c1c", fontSize: "0.88rem", marginTop: 0 }}>{erroLogin}</p>}
@@ -1909,9 +2137,15 @@ function AppConteudo() {
             empresas={empresasDisponiveis}
             usuarios={usuarios}
             funcionarios={saasState.funcionarios || []}
+            backupsPorEmpresa={backupsPorEmpresa}
             empresaAtivaId={empresaEfetivaId}
             onCadastrarEmpresa={handleCadastrarEmpresaSistema}
             onLigarNivelEmpresa={handleLigarNivelEmpresaSistema}
+            onPausarAcessoEmpresa={handlePausarAcessoEmpresa}
+            onFazerBackupEmpresa={handleFazerBackupEmpresa}
+            onRestaurarBackupEmpresa={handleRestaurarBackupEmpresa}
+            onImportarBackupJson={handleImportarBackupJson}
+            onExcluirEmpresa={handleExcluirEmpresaSistema}
             onEnviarAcessoEmail={handleEnviarAcessoEmailSistema}
             onMigrarCodigoEmpresa={handleMigrarCodigoEmpresa}
             onAdicionarResponsavelEmpresa={handleAdicionarResponsavelEmpresa}
