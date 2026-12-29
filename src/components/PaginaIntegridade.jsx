@@ -1,22 +1,46 @@
 import React, { useState } from "react";
 
+// Altere este destino quando o canal/rota/formulário da Ouvidoria estiver pronto.
+const DESTINO_OUVIDORIA = "#ouvidoria";
+
 const GOVERNANCA_BASE = [
   {
     id: "isolamento",
+    codigoDoc: "GOV-01",
     titulo: "Isolamento Multi-Tenant",
     resumo: "Separação lógica por ID de empresa, evitando mistura de frotas, usuários e lançamentos.",
+    regras: [
+      "Cada empresa opera em seu próprio escopo de dados, com validação de tenant em consultas, cadastros e backups.",
+      "Operações sensíveis exigem confirmação explícita e respeitam o identificador ativo da sessão.",
+      "Dados de uma empresa nunca devem aparecer em telas ou relatórios de outra organização.",
+      "Migrações de código de empresa preservam o histórico vinculado aos identificadores anteriores.",
+    ],
     icone: "M12 2l7 4v6c0 5-3 8-7 10-4-2-7-5-7-10V6l7-4z",
   },
   {
     id: "auditoria",
+    codigoDoc: "GOV-02",
     titulo: "Rastreabilidade e Auditoria",
     resumo: "Histórico de vistorias, baixas de veículos, abastecimentos e cópias de segurança verificáveis.",
+    regras: [
+      "Lançamentos mantêm vínculo com veículo, data, valores e operação para conferência contábil e gerencial.",
+      "Baixas e exclusões de frota devem registrar motivo, data e observação para auditoria posterior.",
+      "Backups por empresa permitem restauração controlada e conferência de integridade.",
+      "Divergências de KM, consumo ou comprovantes devem ser investigadas pela gestão.",
+    ],
     icone: "M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z",
   },
   {
     id: "perfis",
+    codigoDoc: "GOV-03",
     titulo: "Controle de Perfis",
     resumo: "Permissões distintas para Executor, Gerente, Diretor e Gestor do Sistema.",
+    regras: [
+      "O acesso a relatórios, BI, equipe, configurações SaaS e exclusões segue o papel autenticado.",
+      "Funções operacionais ficam restritas ao escopo necessário para a execução diária.",
+      "Alterações de nível de acesso, pausa de empresa ou gestão global pertencem à administração autorizada.",
+      "Revisões periódicas de usuários ativos evitam permissões excessivas ou obsoletas.",
+    ],
     icone: "M16 11c1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 3-1.34 3-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5C15 14.17 10.33 13 8 13z",
   },
 ];
@@ -183,8 +207,21 @@ function exportarPdfDocumento(item) {
   janela.document.close();
 }
 
-export default function PaginaIntegridade({ onVoltarInicio }) {
+export default function PaginaIntegridade({ onVoltarInicio, onAbrirOuvidoria }) {
   const [itemSelecionado, setItemSelecionado] = useState(null);
+  const [avisoOuvidoria, setAvisoOuvidoria] = useState("");
+
+  const handleOuvidoria = () => {
+    if (typeof onAbrirOuvidoria === "function") {
+      onAbrirOuvidoria();
+      return;
+    }
+    if (DESTINO_OUVIDORIA.startsWith("http") || DESTINO_OUVIDORIA.startsWith("mailto:")) {
+      window.open(DESTINO_OUVIDORIA, "_blank", "noopener,noreferrer");
+      return;
+    }
+    setAvisoOuvidoria(`Canal da Ouvidoria reservado (${DESTINO_OUVIDORIA}). Altere DESTINO_OUVIDORIA quando o envio estiver pronto.`);
+  };
 
   return (
     <section className="panel" style={{ maxWidth: 1080, margin: "2rem auto", padding: "2rem" }}>
@@ -205,13 +242,27 @@ export default function PaginaIntegridade({ onVoltarInicio }) {
       <h2 style={{ fontSize: "1.05rem", margin: "0 0 12px" }}>Pilares de Governança do Sistema</h2>
       <div className="metrics-grid" style={{ marginBottom: 24 }}>
         {GOVERNANCA_BASE.map((item) => (
-          <div key={item.id} className="metric-card" style={{ display: "grid", gap: 8 }}>
+          <button
+            key={item.id}
+            type="button"
+            className="metric-card"
+            onClick={() => setItemSelecionado(item)}
+            style={{
+              textAlign: "left",
+              display: "grid",
+              gap: 8,
+              cursor: "pointer",
+              border: "1px solid var(--borda)",
+            }}
+          >
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
               <IconeSvg d={item.icone} />
-              <h3 style={{ margin: 0 }}>{item.titulo}</h3>
+              <strong style={{ fontSize: "0.98rem" }}>{item.titulo}</strong>
             </div>
-            <p className="muted" style={{ margin: 0 }}>{item.resumo}</p>
-          </div>
+            <span className="muted" style={{ fontSize: "0.9rem", lineHeight: 1.45 }}>
+              {item.resumo}
+            </span>
+          </button>
         ))}
       </div>
 
@@ -246,6 +297,33 @@ export default function PaginaIntegridade({ onVoltarInicio }) {
             </span>
           </button>
         ))}
+      </div>
+
+      <div
+        className="metric-card"
+        style={{
+          marginTop: 24,
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          gap: 16,
+          flexWrap: "wrap",
+        }}
+      >
+        <div>
+          <h2 style={{ fontSize: "1.05rem", margin: "0 0 4px" }}>Ouvidoria</h2>
+          <p className="muted" style={{ margin: 0 }}>
+            Espaço reservado para envio de manifestações, dúvidas e relatos de integridade.
+          </p>
+          {avisoOuvidoria && (
+            <p className="muted" style={{ margin: "6px 0 0", fontSize: "0.85rem" }}>
+              {avisoOuvidoria}
+            </p>
+          )}
+        </div>
+        <button type="button" className="btn-primary" onClick={handleOuvidoria}>
+          Abrir Ouvidoria
+        </button>
       </div>
 
       {itemSelecionado && (
