@@ -1,12 +1,67 @@
 import React, { useState } from "react";
 
-// Altere este destino quando o canal/rota/formulário da Ouvidoria estiver pronto.
+// Altere este destino quando a rota, formulário ou e-mail da Ouvidoria estiver pronto.
 const DESTINO_OUVIDORIA = "#ouvidoria";
 
-const GOVERNANCA_BASE = [
+const PRINCIPIOS_GOVERNANCA = [
+  {
+    id: "transparencia",
+    codigoDoc: "GOV-P01",
+    titulo: "Transparência",
+    resumo: "Informação clara, objetiva e acessível sobre operações, custos e regras da plataforma.",
+    regras: [
+      "Indicadores, rateios e relatórios devem refletir a realidade operacional sem omissões relevantes.",
+      "Critérios de cobrança, planos, limites de frota e alterações de regras devem ser comunicados com clareza.",
+      "A documentação institucional deve permanecer atualizada e disponível para consulta.",
+      "Dúvidas sobre lançamentos ou políticas devem ter resposta rastreável.",
+    ],
+    icone: "M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zm0 12.5a5 5 0 110-10 5 5 0 010 10z",
+  },
+  {
+    id: "equidade",
+    codigoDoc: "GOV-P02",
+    titulo: "Equidade",
+    resumo: "Tratamento justo e critérios objetivos entre colaboradores, motoristas, fornecedores e clientes.",
+    regras: [
+      "Decisões de contratação, escalas, homologação e compras seguem critérios técnicos e documentados.",
+      "É vedado favorecimento pessoal, discriminação ou retaliação por motivo legítimo.",
+      "Regras de conformidade e segurança aplicam-se de forma consistente a todas as unidades.",
+      "Conflitos de interesse devem ser declarados previamente para evitar decisões enviesadas.",
+    ],
+    icone: "M12 3l2.5 5 5.5.8-4 3.9.9 5.3-4.9-2.6-4.9 2.6.9-5.3-4-3.9 5.5-.8L12 3z",
+  },
+  {
+    id: "prestacao-contas",
+    codigoDoc: "GOV-P03",
+    titulo: "Prestação de Contas",
+    resumo: "Responsabilidade verificável de quem lança, aprova, opera e audita cada decisão.",
+    regras: [
+      "Cada perfil possui atribuições definidas para evitar acúmulo indevido de funções críticas.",
+      "Baixas de veículos, estornos, ajustes relevantes e backups devem ter justificativa registrada.",
+      "A gestão deve responder periodicamente por desvios de consumo, multas e prazos vencidos.",
+      "Trilhas de auditoria apoiam conferências contábeis, fiscais e de diretoria.",
+    ],
+    icone: "M9 11l3 3L22 4l-1.4-1.4L12 11.2 10.4 9.6 9 11zM4 6h10V4H4v2zm0 7h7v-2H4v2zm0 7h16v-2H4v2z",
+  },
+  {
+    id: "responsabilidade-corporativa",
+    codigoDoc: "GOV-P04",
+    titulo: "Responsabilidade Corporativa",
+    resumo: "Gestão de riscos, segurança viária, conformidade legal e sustentabilidade (ESG).",
+    regras: [
+      "Monitoramento preventivo de CNH, CRLV, seguro, revisões e alertas de troca de óleo.",
+      "Incentivo ao descarte ambientalmente correto de óleo, pneus, baterias e peças.",
+      "Redução de desperdícios, rotas ineficientes e sinistros por meio de checklist e BI.",
+      "Alinhamento contínuo às normas trabalhistas, fiscais e de proteção de dados.",
+    ],
+    icone: "M17 8C8 10 5.9 16.17 3.82 21.34l1.89.66.95-2.3c.48.17.98.3 1.34.3C19 20 22 3 22 3c-1 2-8 2.25-13 3.25S2 11.5 2 13.5s1.75 3.75 1.75 3.75C7 8 17 8 17 8z",
+  },
+];
+
+const CONTROLES_TECNICOS = [
   {
     id: "isolamento",
-    codigoDoc: "GOV-01",
+    codigoDoc: "GOV-T01",
     titulo: "Isolamento Multi-Tenant",
     resumo: "Separação lógica por ID de empresa, evitando mistura de frotas, usuários e lançamentos.",
     regras: [
@@ -19,7 +74,7 @@ const GOVERNANCA_BASE = [
   },
   {
     id: "auditoria",
-    codigoDoc: "GOV-02",
+    codigoDoc: "GOV-T02",
     titulo: "Rastreabilidade e Auditoria",
     resumo: "Histórico de vistorias, baixas de veículos, abastecimentos e cópias de segurança verificáveis.",
     regras: [
@@ -32,7 +87,7 @@ const GOVERNANCA_BASE = [
   },
   {
     id: "perfis",
-    codigoDoc: "GOV-03",
+    codigoDoc: "GOV-T03",
     titulo: "Controle de Perfis",
     resumo: "Permissões distintas para Executor, Gerente, Diretor e Gestor do Sistema.",
     regras: [
@@ -45,7 +100,7 @@ const GOVERNANCA_BASE = [
   },
 ];
 
-const ITENS_INTEGRIDADE = [
+const DOCUMENTOS_INTEGRIDADE = [
   {
     id: "manual-colaborador",
     codigoDoc: "DOC-INT-01",
@@ -207,6 +262,42 @@ function exportarPdfDocumento(item) {
   janela.document.close();
 }
 
+function GradeCards({ itens, aoAbrir }) {
+  return (
+    <div
+      style={{
+        display: "grid",
+        gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
+        gap: 14,
+      }}
+    >
+      {itens.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          className="metric-card"
+          onClick={() => aoAbrir(item)}
+          style={{
+            textAlign: "left",
+            display: "grid",
+            gap: 8,
+            cursor: "pointer",
+            border: "1px solid var(--borda)",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <IconeSvg d={item.icone} />
+            <strong style={{ fontSize: "0.98rem" }}>{item.titulo}</strong>
+          </div>
+          <span className="muted" style={{ fontSize: "0.9rem", lineHeight: 1.45 }}>
+            {item.resumo}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export default function PaginaIntegridade({ onVoltarInicio, onAbrirOuvidoria }) {
   const [itemSelecionado, setItemSelecionado] = useState(null);
   const [avisoOuvidoria, setAvisoOuvidoria] = useState("");
@@ -220,16 +311,18 @@ export default function PaginaIntegridade({ onVoltarInicio, onAbrirOuvidoria }) 
       window.open(DESTINO_OUVIDORIA, "_blank", "noopener,noreferrer");
       return;
     }
-    setAvisoOuvidoria(`Canal da Ouvidoria reservado (${DESTINO_OUVIDORIA}). Altere DESTINO_OUVIDORIA quando o envio estiver pronto.`);
+    setAvisoOuvidoria(
+      `Canal da Ouvidoria reservado (${DESTINO_OUVIDORIA}). Altere DESTINO_OUVIDORIA quando o envio estiver pronto.`
+    );
   };
 
   return (
-    <section className="panel" style={{ maxWidth: 1080, margin: "2rem auto", padding: "2rem" }}>
-      <div className="dash-card-header" style={{ marginBottom: 20 }}>
+    <section className="panel" style={{ maxWidth: 1120, margin: "2rem auto", padding: "2rem" }}>
+      <div className="dash-card-header" style={{ marginBottom: 24 }}>
         <div>
           <h1 style={{ margin: 0 }}>Integridade e Governança</h1>
           <p className="muted" style={{ margin: "6px 0 0" }}>
-            Conformidade operacional, controle de acessos, transparência e documentos institucionais.
+            Princípios corporativos, controles técnicos do sistema, políticas institucionais e canal de escuta.
           </p>
         </div>
         {typeof onVoltarInicio === "function" && (
@@ -239,65 +332,18 @@ export default function PaginaIntegridade({ onVoltarInicio, onAbrirOuvidoria }) 
         )}
       </div>
 
-      <h2 style={{ fontSize: "1.05rem", margin: "0 0 12px" }}>Pilares de Governança do Sistema</h2>
-      <div className="metrics-grid" style={{ marginBottom: 24 }}>
-        {GOVERNANCA_BASE.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            className="metric-card"
-            onClick={() => setItemSelecionado(item)}
-            style={{
-              textAlign: "left",
-              display: "grid",
-              gap: 8,
-              cursor: "pointer",
-              border: "1px solid var(--borda)",
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <IconeSvg d={item.icone} />
-              <strong style={{ fontSize: "0.98rem" }}>{item.titulo}</strong>
-            </div>
-            <span className="muted" style={{ fontSize: "0.9rem", lineHeight: 1.45 }}>
-              {item.resumo}
-            </span>
-          </button>
-        ))}
+      <h2 style={{ fontSize: "1.05rem", margin: "0 0 12px" }}>Governança Corporativa</h2>
+      <div style={{ marginBottom: 24 }}>
+        <GradeCards itens={PRINCIPIOS_GOVERNANCA} aoAbrir={setItemSelecionado} />
+      </div>
+
+      <h2 style={{ fontSize: "1.05rem", margin: "0 0 12px" }}>Controles Técnicos do Sistema</h2>
+      <div style={{ marginBottom: 24 }}>
+        <GradeCards itens={CONTROLES_TECNICOS} aoAbrir={setItemSelecionado} />
       </div>
 
       <h2 style={{ fontSize: "1.05rem", margin: "0 0 12px" }}>Documentos e Políticas de Integridade</h2>
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
-          gap: 14,
-        }}
-      >
-        {ITENS_INTEGRIDADE.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            className="metric-card"
-            onClick={() => setItemSelecionado(item)}
-            style={{
-              textAlign: "left",
-              display: "grid",
-              gap: 8,
-              cursor: "pointer",
-              border: "1px solid var(--borda)",
-            }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <IconeSvg d={item.icone} />
-              <strong style={{ fontSize: "0.98rem" }}>{item.titulo}</strong>
-            </div>
-            <span className="muted" style={{ fontSize: "0.9rem", lineHeight: 1.45 }}>
-              {item.resumo}
-            </span>
-          </button>
-        ))}
-      </div>
+      <GradeCards itens={DOCUMENTOS_INTEGRIDADE} aoAbrir={setItemSelecionado} />
 
       <div
         className="metric-card"
@@ -369,11 +415,7 @@ export default function PaginaIntegridade({ onVoltarInicio, onAbrirOuvidoria }) 
               <span className="muted" style={{ fontSize: "0.85rem" }}>
                 Regras completas formatadas para impressão ou PDF.
               </span>
-              <button
-                type="button"
-                className="btn-primary"
-                onClick={() => exportarPdfDocumento(itemSelecionado)}
-              >
+              <button type="button" className="btn-primary" onClick={() => exportarPdfDocumento(itemSelecionado)}>
                 PDF — Regras completas
               </button>
             </div>
