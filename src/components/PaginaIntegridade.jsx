@@ -5,21 +5,18 @@ const GOVERNANCA_BASE = [
     id: "isolamento",
     titulo: "Isolamento Multi-Tenant",
     resumo: "Separação lógica por ID de empresa, evitando mistura de frotas, usuários e lançamentos.",
-    detalhe: "Cada empresa opera em seu próprio escopo de dados, com validação de tenant em consultas, cadastros e backups.",
     icone: "M12 2l7 4v6c0 5-3 8-7 10-4-2-7-5-7-10V6l7-4z",
   },
   {
     id: "auditoria",
     titulo: "Rastreabilidade e Auditoria",
     resumo: "Histórico de vistorias, baixas de veículos, abastecimentos e cópias de segurança verificáveis.",
-    detalhe: "Registros mantêm vínculo com veículo, data e operação para conferência contábil, fiscal e gerencial.",
     icone: "M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z",
   },
   {
     id: "perfis",
     titulo: "Controle de Perfis",
     resumo: "Permissões distintas para Executor, Gerente, Diretor e Gestor do Sistema.",
-    detalhe: "O acesso a relatórios, equipe, configurações SaaS e exclusões respeita o papel autenticado na sessão.",
     icone: "M16 11c1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 3-1.34 3-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5C15 14.17 10.33 13 8 13z",
   },
 ];
@@ -27,58 +24,106 @@ const GOVERNANCA_BASE = [
 const ITENS_INTEGRIDADE = [
   {
     id: "manual-colaborador",
+    codigoDoc: "DOC-INT-01",
     titulo: "Manual do Colaborador",
     resumo: "Regras do dia a dia, rotinas de operação e deveres da equipe.",
-    detalhe: "Orienta condutas operacionais, checklists de saída/retorno, comunicação de ocorrências e uso responsável dos recursos.",
+    regras: [
+      "Cumprir horários, escalas, checklists de saída/retorno e registros de KM com fidelidade.",
+      "Comunicar imediatamente avarias, multas, acidentes ou desvios de rota à coordenação.",
+      "Manter credenciais de acesso pessoais e intransferíveis, bloqueando a sessão ao sair.",
+      "Tratar colegas, motoristas, clientes e fornecedores com respeito e urbanidade.",
+    ],
     icone: "M4 6a2 2 0 012-2h11v16H6a2 2 0 01-2-2V6zm4 2v2h7V8H8zm0 4v2h7v-2H8z",
   },
   {
     id: "codigo-etica",
+    codigoDoc: "DOC-INT-02",
     titulo: "Código de Ética e de Conduta",
     resumo: "Padrões de respeito, honestidade e prevenção a conflitos de interesse.",
-    detalhe: "Define limites claros no relacionamento com fornecedores, oficinas, motoristas e órgãos públicos, vedando vantagens indevidas.",
+    regras: [
+      "Proibição de aceitar brindes de valor relevante, comissões ocultas ou favores de fornecedores.",
+      "Declarar qualquer vínculo familiar ou societário com oficinas, postos ou prestadores.",
+      "Respeitar a legislação vigente, contratos públicos/privados e normas de trânsito.",
+      "Decisões operacionais e compras devem seguir critérios técnicos e documentados.",
+    ],
     icone: "M12 3l8 4v5c0 5.25-3.4 9.74-8 11-4.6-1.26-8-5.75-8-11V7l8-4z",
   },
   {
     id: "programa-integridade",
+    codigoDoc: "DOC-INT-03",
     titulo: "Programa de Integridade",
     resumo: "Controles internos para prevenir, detectar e corrigir desvios.",
-    detalhe: "Reúne segregação de funções, revisão periódica de lançamentos, trilhas de auditoria e planos de ação corretiva.",
+    regras: [
+      "Segregação de funções entre lançamento operacional, aprovação e auditoria gerencial.",
+      "Revisão periódica de abastecimentos, manutenções, baixas de frota e backups por empresa.",
+      "Registro de planos de ação corretiva com responsável e prazo para não conformidades.",
+      "Atualização contínua das políticas conforme mudanças legais ou operacionais.",
+    ],
     icone: "M19 3H5c-1.1 0-2 .9-2 2v14l4-4h12c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 9H7v-2h5v2zm5-3H7V7h10v2z",
   },
   {
     id: "boas-praticas",
+    codigoDoc: "DOC-INT-04",
     titulo: "Políticas de Boas Práticas",
     resumo: "Diretrizes de uso correto de veículos, dados e recursos da empresa.",
-    detalhe: "Estabelece conferência de quilometragem, comprovantes de abastecimento e manutenção preventiva dentro dos prazos.",
+    regras: [
+      "Utilizar veículos exclusivamente para fins autorizados e dentro da capacidade técnica.",
+      "Anexar comprovantes legíveis de combustível, pedágio, revisão e troca de óleo.",
+      "Respeitar alertas preventivos de CNH, CRLV, seguro, pneus e troca de óleo.",
+      "Evitar exportações indevidas de planilhas ou bases sensíveis fora do ambiente autorizado.",
+    ],
     icone: "M9 16.2L4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4L9 16.2z",
   },
   {
     id: "termos-uso",
+    codigoDoc: "DOC-INT-05",
     titulo: "Termos de Uso",
     resumo: "Condições gerais de utilização da plataforma e responsabilidades.",
-    detalhe: "Delimita responsabilidades da conta, guarda de credenciais, integridade das informações inseridas e disponibilidade do serviço.",
+    regras: [
+      "O acesso ao sistema é vinculado ao ID da empresa e ao perfil ativo (Executor, Gerente, Diretor ou Gestor).",
+      "A empresa contratante responde pela veracidade dos dados cadastrados e pela gestão de sua equipe.",
+      "Manutenções programadas, limites de plano e pausas administrativas seguem as regras contratuais.",
+      "É vedado tentar burlar permissões multi-tenant, automações abusivas ou engenharia reversa.",
+    ],
     icone: "M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z",
   },
   {
     id: "canal-denuncias",
+    codigoDoc: "DOC-INT-06",
     titulo: "Canal de Denúncias",
     resumo: "Meio seguro e confidencial para relatar irregularidades.",
-    detalhe: "Permite registrar suspeitas de fraude, assédio ou descumprimento de normas com proteção contra retaliação.",
+    regras: [
+      "Permite relatar fraudes, desvios de combustível, assédio, corrupção ou falhas graves de segurança.",
+      "Garantia de sigilo da identidade e proibição expressa de retaliação contra denunciantes de boa-fé.",
+      "Relatos devem incluir data, placa/unidade envolvida, descrição objetiva e evidências quando houver.",
+      "Encaminhamento para apuração independente conforme gravidade e escopo da ocorrência.",
+    ],
     icone: "M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-9 11v-2h2v2h-2zm0-4V5h2v4h-2z",
   },
   {
     id: "protecao-dados",
+    codigoDoc: "DOC-INT-07",
     titulo: "Política de Proteção de Dados Pessoais",
     resumo: "Tratamento de dados conforme a LGPD e privacidade.",
-    detalhe: "Adota minimização de dados, finalidade específica, controle de acesso e canais para atendimento aos titulares.",
+    regras: [
+      "Coleta restrita ao necessário para operação da frota, validação de CNH, faturamento e suporte.",
+      "Isolamento lógico entre tenants e controle de acesso baseado no menor privilégio.",
+      "Retenção alinhada a obrigações legais, fiscais, trabalhistas e defesa regular de direitos.",
+      "Atendimento a solicitações de confirmação, correção ou eliminação nos termos da LGPD.",
+    ],
     icone: "M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 6a2 2 0 110 4 2 2 0 010-4zm3 8H9v-1c0-1 2-1.5 3-1.5s3 .5 3 1.5v1z",
   },
   {
     id: "politica-cookies",
+    codigoDoc: "DOC-INT-08",
     titulo: "Política de Cookies",
     resumo: "Uso de cookies essenciais, preferências e medição no navegador.",
-    detalhe: "Explica quais identificadores locais são necessários para sessão, idioma/moeda e como gerenciar preferências no navegador.",
+    regras: [
+      "Armazenamento estritamente necessário mantém sessão, estado de navegação e preferências (ex.: moeda).",
+      "Dados locais no navegador podem ser limpos a qualquer momento nas configurações do Chrome/Edge.",
+      "Recursos opcionais de diagnóstico ou desempenho seguem o consentimento aplicável.",
+      "Bloquear armazenamento local pode exigir novo login ou redefinir filtros da tela.",
+    ],
     icone: "M12 2a10 10 0 1010 10 1.5 1.5 0 01-1.5-1.5A1.5 1.5 0 0019 9a1.5 1.5 0 01-1.5-1.5A1.5 1.5 0 0016 6a1.5 1.5 0 01-1.5-1.5A1.5 1.5 0 0013 3 10 10 0 0012 2zm-3 8a1.5 1.5 0 110 3 1.5 1.5 0 010-3zm6 5a1.5 1.5 0 110 3 1.5 1.5 0 010-3z",
   },
 ];
@@ -89,6 +134,53 @@ function IconeSvg({ d }) {
       <path d={d} />
     </svg>
   );
+}
+
+function escaparHtml(texto) {
+  return String(texto || "")
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+function exportarPdfDocumento(item) {
+  const janela = window.open("", "_blank", "width=840,height=720");
+  if (!janela) return;
+
+  const regrasHtml = (item.regras || [])
+    .map((regra, idx) => `<li><strong>Regra ${idx + 1}:</strong> ${escaparHtml(regra)}</li>`)
+    .join("");
+
+  janela.document.write(`<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <title>${escaparHtml(item.titulo)} - Margatto's Frotas</title>
+  <style>
+    body { font-family: Arial, sans-serif; color: #0f172a; margin: 36px; line-height: 1.55; }
+    .topo { border-bottom: 2px solid #14365d; padding-bottom: 12px; margin-bottom: 20px; }
+    .codigo { font-size: 12px; font-weight: 700; color: #1d5fa7; text-transform: uppercase; }
+    h1 { margin: 4px 0 6px; font-size: 24px; }
+    .resumo { color: #475569; margin: 0; }
+    ul { padding-left: 20px; margin-top: 16px; }
+    li { margin-bottom: 10px; }
+    .rodape { margin-top: 28px; font-size: 12px; color: #64748b; border-top: 1px solid #cbd5e1; padding-top: 12px; }
+  </style>
+</head>
+<body>
+  <div class="topo">
+    <div class="codigo">Margatto's Frotas · ${escaparHtml(item.codigoDoc)}</div>
+    <h1>${escaparHtml(item.titulo)}</h1>
+    <p class="resumo">${escaparHtml(item.resumo)}</p>
+  </div>
+  <h2>Regras e Diretrizes Completas</h2>
+  <ul>${regrasHtml}</ul>
+  <div class="rodape">Documento gerado para visualização e salvamento em PDF (Salvar como PDF na janela de impressão).</div>
+  <script>window.onload = function () { window.print(); };</script>
+</body>
+</html>`);
+  janela.document.close();
 }
 
 export default function PaginaIntegridade({ onVoltarInicio }) {
@@ -171,18 +263,42 @@ export default function PaginaIntegridade({ onVoltarInicio }) {
             zIndex: 999,
           }}
         >
-          <div className="panel" style={{ width: "100%", maxWidth: 520 }} onClick={(e) => e.stopPropagation()}>
+          <div className="panel" style={{ width: "100%", maxWidth: 620 }} onClick={(e) => e.stopPropagation()}>
             <div className="dash-card-header" style={{ marginBottom: 12 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                 <IconeSvg d={itemSelecionado.icone} />
-                <h2 style={{ margin: 0, fontSize: "1.15rem" }}>{itemSelecionado.titulo}</h2>
+                <div>
+                  <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--azul-acao)" }}>
+                    {itemSelecionado.codigoDoc}
+                  </div>
+                  <h2 style={{ margin: 0, fontSize: "1.2rem" }}>{itemSelecionado.titulo}</h2>
+                </div>
               </div>
               <button type="button" className="btn-secondary" onClick={() => setItemSelecionado(null)}>
                 Fechar
               </button>
             </div>
+
             <p style={{ marginTop: 0, fontWeight: 600 }}>{itemSelecionado.resumo}</p>
-            <p className="muted" style={{ marginBottom: 0, lineHeight: 1.55 }}>{itemSelecionado.detalhe}</p>
+
+            <ul style={{ margin: "0 0 18px", paddingLeft: 20, display: "grid", gap: 8, lineHeight: 1.5 }}>
+              {(itemSelecionado.regras || []).map((regra, i) => (
+                <li key={i}>{regra}</li>
+              ))}
+            </ul>
+
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+              <span className="muted" style={{ fontSize: "0.85rem" }}>
+                Regras completas formatadas para impressão ou PDF.
+              </span>
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => exportarPdfDocumento(itemSelecionado)}
+              >
+                PDF — Regras completas
+              </button>
+            </div>
           </div>
         </div>
       )}
