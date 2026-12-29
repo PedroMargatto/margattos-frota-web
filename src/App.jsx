@@ -4,6 +4,7 @@ import RelatoriosCatalogoPanel from "./components/RelatoriosCatalogoPanel";
 import GestaoFuncionariosEmpresaPanel from "./components/GestaoFuncionariosEmpresaPanel";
 import PainelGestorSistema from "./components/PainelGestorSistema";
 import { SessaoProvider, useSessao } from "./auth/SessaoContext";
+import PaginaIntegridade from "./components/PaginaIntegridade";
 import { PAPEIS, PLANOS_EMPRESA } from "./auth/permissoes";
 import {
   buscarEmpresaPorCodigo,
@@ -328,6 +329,7 @@ function AppConteudo() {
   const [perfilLogado, setPerfilLogado] = useState("super_admin");
   const [erroLogin, setErroLogin] = useState("");
   const [abaDemo, setAbaDemo] = useState("visao");
+  const [paginaPublica, setPaginaPublica] = useState("home");
 
   const empresasDisponiveis = useMemo(
     () => normalizarEmpresasSaas(saasState.empresas),
@@ -803,6 +805,7 @@ function AppConteudo() {
   const sairParaHome = () => {
     sair();
     setLogado(false);
+    setPaginaPublica("home");
     setModalLoginAberto(false);
     setModalUsuarioAberto(false);
     setModalCadastroVeiculoAberto(false);
@@ -1994,51 +1997,88 @@ function AppConteudo() {
     return (
       <div className="app-shell">
         <header>
-          <div className="logo"><div className="logo-icon">M</div><div>MARGATTO&apos;S<span>FROTAS</span></div></div>
+          <div className="logo" style={{ cursor: "pointer" }} onClick={() => { setPaginaPublica("home"); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
+            <div className="logo-icon">M</div><div>MARGATTO&apos;S<span>FROTAS</span></div>
+          </div>
           <nav aria-label="Navegação do site">
-            <button type="button" className="active" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}>Início</button>
-            <button type="button" onClick={() => document.getElementById("demonstracao-bi")?.scrollIntoView({ behavior: "smooth" })}>Recursos</button>
-            <button type="button" onClick={() => document.getElementById("rodape-institucional")?.scrollIntoView({ behavior: "smooth" })}>Sobre</button>
+            <button
+              type="button"
+              className={paginaPublica === "home" ? "active" : ""}
+              onClick={() => { setPaginaPublica("home"); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+            >
+              Início
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPaginaPublica("home");
+                setTimeout(() => document.getElementById("demonstracao-bi")?.scrollIntoView({ behavior: "smooth" }), 0);
+              }}
+            >
+              Recursos
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPaginaPublica("home");
+                setTimeout(() => document.getElementById("rodape-institucional")?.scrollIntoView({ behavior: "smooth" }), 0);
+              }}
+            >
+              Sobre
+            </button>
+            <button
+              type="button"
+              className={paginaPublica === "integridade" ? "active" : ""}
+              onClick={() => { setPaginaPublica("integridade"); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+            >
+              Integridade
+            </button>
           </nav>
           <div className="header-actions">
             <button type="button" className="btn-outline-sm" onClick={() => solicitarAcessoSistema("veiculos", "operacao")}>Entrar no Sistema</button>
           </div>
         </header>
 
-        <main>
-          <section className="hero">
-            <div>
-              <h1>Gestão completa de frotas, custos e indicadores BI</h1>
-              <p>Controle veículos, abastecimentos, troca de óleo, manutenções preventivas, pneus e relatórios gerenciais R01–R18 em uma única plataforma empresarial.</p>
-              <div className="hero-buttons">
-                <button type="button" className="btn-primary" onClick={() => document.getElementById("demonstracao-bi")?.scrollIntoView({ behavior: "smooth" })}>Ver Demonstração</button>
-                <button type="button" className="btn-secondary" onClick={() => solicitarAcessoSistema("veiculos", "relatorios")}>Catálogo R01–R18</button>
-              </div>
-            </div>
-            <div className="hero-visual">
-              <img src="https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?auto=format&fit=crop&w=900&q=80" alt="Frota de veículos comerciais" />
-            </div>
-          </section>
-
-          <section id="demonstracao-bi" className="dashboard-showcase">
-            <div className="dashboard-showcase-header"><h2>O que existe dentro da plataforma</h2><span className="demo-badge">Visão demonstrativa</span></div>
-            <div className="dash-shell">
-              <div className="dash-sidebar">
-                <div className="dash-sidebar-title">Módulos do Software</div>
-                {Object.entries(DEMO_MODULOS).map(([key, mod]) => (
-                  <button key={key} type="button" className={`dash-side-btn ${abaDemo === key ? "active" : ""}`} onClick={() => setAbaDemo(key)}><span>{mod.titulo}</span><span>›</span></button>
-                ))}
-              </div>
-              <div className="dash-main">
-                <div className="dash-card">
-                  <div className="dash-card-header"><h4>{demoAtual.titulo}</h4><button type="button" className="btn-secondary" onClick={() => solicitarAcessoSistema("veiculos", abaDemo === "relatorios" ? "relatorios" : "operacao")}>Abrir no Painel</button></div>
-                  <p className="muted">{demoAtual.descricao}</p>
-                  <div className="dash-demo-chips">{demoAtual.destaques.map((item) => <div key={item.titulo} className="dash-demo-chip"><strong>{item.titulo}</strong><span>{item.detalhe}</span></div>)}</div>
+        {paginaPublica === "integridade" ? (
+          <main>
+            <PaginaIntegridade onVoltarInicio={() => setPaginaPublica("home")} />
+          </main>
+        ) : (
+          <main>
+            <section className="hero">
+              <div>
+                <h1>Gestão completa de frotas, custos e indicadores BI</h1>
+                <p>Controle veículos, abastecimentos, troca de óleo, manutenções preventivas, pneus e relatórios gerenciais R01–R18 em uma única plataforma empresarial.</p>
+                <div className="hero-buttons">
+                  <button type="button" className="btn-primary" onClick={() => document.getElementById("demonstracao-bi")?.scrollIntoView({ behavior: "smooth" })}>Ver Demonstração</button>
+                  <button type="button" className="btn-secondary" onClick={() => solicitarAcessoSistema("veiculos", "relatorios")}>Catálogo R01–R18</button>
                 </div>
               </div>
-            </div>
-          </section>
-        </main>
+              <div className="hero-visual">
+                <img src="https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?auto=format&fit=crop&w=900&q=80" alt="Frota de veículos comerciais" />
+              </div>
+            </section>
+
+            <section id="demonstracao-bi" className="dashboard-showcase">
+              <div className="dashboard-showcase-header"><h2>O que existe dentro da plataforma</h2><span className="demo-badge">Visão demonstrativa</span></div>
+              <div className="dash-shell">
+                <div className="dash-sidebar">
+                  <div className="dash-sidebar-title">Módulos do Software</div>
+                  {Object.entries(DEMO_MODULOS).map(([key, mod]) => (
+                    <button key={key} type="button" className={`dash-side-btn ${abaDemo === key ? "active" : ""}`} onClick={() => setAbaDemo(key)}><span>{mod.titulo}</span><span>›</span></button>
+                  ))}
+                </div>
+                <div className="dash-main">
+                  <div className="dash-card">
+                    <div className="dash-card-header"><h4>{demoAtual.titulo}</h4><button type="button" className="btn-secondary" onClick={() => solicitarAcessoSistema("veiculos", abaDemo === "relatorios" ? "relatorios" : "operacao")}>Abrir no Painel</button></div>
+                    <p className="muted">{demoAtual.descricao}</p>
+                    <div className="dash-demo-chips">{demoAtual.destaques.map((item) => <div key={item.titulo} className="dash-demo-chip"><strong>{item.titulo}</strong><span>{item.detalhe}</span></div>)}</div>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </main>
+        )}
 
         <footer id="rodape-institucional" className="site-footer">
           <div className="footer-bottom"><span>© 2026 Margatto&apos;s Frotas. Todos os direitos reservados.</span><span>Uberaba — MG · React + Vite</span></div>
