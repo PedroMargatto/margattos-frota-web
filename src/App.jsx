@@ -5,6 +5,7 @@ import GestaoFuncionariosEmpresaPanel from "./components/GestaoFuncionariosEmpre
 import PainelGestorSistema from "./components/PainelGestorSistema";
 import { SessaoProvider, useSessao } from "./auth/SessaoContext";
 import PaginaIntegridade from "./components/PaginaIntegridade";
+import SimuladorHomeFrota from "./components/SimuladorHomeFrota";
 import { PAPEIS, PLANOS_EMPRESA } from "./auth/permissoes";
 import {
   buscarEmpresaPorCodigo,
