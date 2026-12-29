@@ -2078,6 +2078,7 @@ function AppConteudo() {
                 </div>
               </div>
             </section>
+            <SimuladorHomeFrota onSolicitarAcesso={() => solicitarAcessoSistema("veiculos", "operacao")} />
           </main>
         )}
 
