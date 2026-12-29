@@ -1,3 +1,5 @@
+import React from "react";
+
 export default function PaginaIntegridade({ onVoltarInicio }) {
   return (
     <section style={{ padding: "2rem" }}>
