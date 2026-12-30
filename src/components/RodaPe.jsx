@@ -36,6 +36,11 @@ const TEXTOS_INFO = {
     texto:
       "Recomendações de registro diário, conferência de abastecimentos, manutenção preventiva e auditoria de custos por veículo.",
   },
+  integridadeGovernanca: {
+    titulo: "Integridade & Governança",
+    texto:
+      "A finalidade da integridade e governança é garantir transparência, conformidade legal e rastreabilidade nas decisões por meio de regras claras, auditoria, prevenção a fraudes e responsabilidade na gestão.",
+  },
   privacidade: {
     titulo: "Política de Privacidade",
     texto:
@@ -84,13 +89,6 @@ export default function RodaPe({
     e.preventDefault();
     setEnviado(false);
     setLeadModo(modo);
-  };
-
-  const abrirIntegridade = (e) => {
-    e.preventDefault();
-    if (typeof onAbrirIntegridade === "function") {
-      onAbrirIntegridade();
-    }
   };
 
   const enviarFormulario = (e) => {
@@ -250,7 +248,7 @@ export default function RodaPe({
               <h4>Legal</h4>
               <ul>
                 <li>
-                  <button type="button" className="botao-ref botao-ref--link" onClick={abrirIntegridade}>
+                  <button type="button" className="botao-ref botao-ref--link" onClick={(e) => abrirInfo(e, "integridadeGovernanca")}>
                     Integridade &amp; Governança
                   </button>
                 </li>
@@ -297,11 +295,22 @@ export default function RodaPe({
           <div
             className="panel"
             onClick={(e) => e.stopPropagation()}
-            style={{ width: "100%", maxWidth: 480, background: "#fff", color: "#0d1b2a", borderRadius: 12, padding: 24 }}
+            style={{
+              width: "100%",
+              maxWidth: 480,
+              background: "#fff",
+              color: "#0d1b2a",
+              borderRadius: 12,
+              padding: 24,
+            }}
           >
             <h3 style={{ marginTop: 0 }}>{infoModal.titulo}</h3>
             <p style={{ lineHeight: 1.5, marginBottom: 20 }}>{infoModal.texto}</p>
-            <button type="button" className="botao-ref botao-ref--primario" onClick={() => setInfoModal(null)}>
+            <button
+              type="button"
+              className="botao-ref botao-ref--primario"
+              onClick={() => setInfoModal(null)}
+            >
               Fechar
             </button>
           </div>
@@ -329,7 +338,16 @@ export default function RodaPe({
             className="panel"
             onSubmit={enviarFormulario}
             onClick={(e) => e.stopPropagation()}
-            style={{ width: "100%", maxWidth: 460, background: "#fff", color: "#0d1b2a", borderRadius: 12, padding: 24, display: "grid", gap: 12 }}
+            style={{
+              width: "100%",
+              maxWidth: 460,
+              background: "#fff",
+              color: "#0d1b2a",
+              borderRadius: 12,
+              padding: 24,
+              display: "grid",
+              gap: 12,
+            }}
           >
             <h3 style={{ margin: 0 }}>{titulosLead[leadModo].titulo}</h3>
             <p style={{ margin: 0, fontSize: "0.9rem", opacity: 0.8 }}>
@@ -341,21 +359,65 @@ export default function RodaPe({
                 <p style={{ margin: 0, fontWeight: 600 }}>
                   Solicitação registrada! Em breve entraremos em contato.
                 </p>
-                <button type="button" className="botao-ref botao-ref--primario" onClick={fecharLead}>
+                <button
+                  type="button"
+                  className="botao-ref botao-ref--primario"
+                  onClick={fecharLead}
+                >
                   Fechar
                 </button>
               </div>
             ) : (
               <>
-                <input required placeholder="Nome completo" value={form.nome} onChange={(e) => setForm({ ...form, nome: e.target.value })} style={{ padding: 10, borderRadius: 8, border: "1px solid #cbd5e1" }} />
-                <input placeholder="Cargo / Função (ex.: Proprietário, Sócio)" value={form.cargo} onChange={(e) => setForm({ ...form, cargo: e.target.value })} style={{ padding: 10, borderRadius: 8, border: "1px solid #cbd5e1" }} />
-                <input required type="email" placeholder="E-mail corporativo" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} style={{ padding: 10, borderRadius: 8, border: "1px solid #cbd5e1" }} />
-                <input required placeholder="Telefone / WhatsApp" value={form.telefone} onChange={(e) => setForm({ ...form, telefone: e.target.value })} style={{ padding: 10, borderRadius: 8, border: "1px solid #cbd5e1" }} />
-                <input required placeholder="Nome da empresa" value={form.empresa} onChange={(e) => setForm({ ...form, empresa: e.target.value })} style={{ padding: 10, borderRadius: 8, border: "1px solid #cbd5e1" }} />
-                <input placeholder="Cidade / UF" value={form.cidadeUf} onChange={(e) => setForm({ ...form, cidadeUf: e.target.value })} style={{ padding: 10, borderRadius: 8, border: "1px solid #cbd5e1" }} />
+                <input
+                  required
+                  placeholder="Nome completo"
+                  value={form.nome}
+                  onChange={(e) => setForm({ ...form, nome: e.target.value })}
+                  style={{ padding: 10, borderRadius: 8, border: "1px solid #cbd5e1" }}
+                />
+                <input
+                  placeholder="Cargo / Função (ex.: Proprietário, Sócio)"
+                  value={form.cargo}
+                  onChange={(e) => setForm({ ...form, cargo: e.target.value })}
+                  style={{ padding: 10, borderRadius: 8, border: "1px solid #cbd5e1" }}
+                />
+                <input
+                  required
+                  type="email"
+                  placeholder="E-mail corporativo"
+                  value={form.email}
+                  onChange={(e) => setForm({ ...form, email: e.target.value })}
+                  style={{ padding: 10, borderRadius: 8, border: "1px solid #cbd5e1" }}
+                />
+                <input
+                  required
+                  placeholder="Telefone / WhatsApp"
+                  value={form.telefone}
+                  onChange={(e) => setForm({ ...form, telefone: e.target.value })}
+                  style={{ padding: 10, borderRadius: 8, border: "1px solid #cbd5e1" }}
+                />
+                <input
+                  required
+                  placeholder="Nome da empresa"
+                  value={form.empresa}
+                  onChange={(e) => setForm({ ...form, empresa: e.target.value })}
+                  style={{ padding: 10, borderRadius: 8, border: "1px solid #cbd5e1" }}
+                />
+                <input
+                  placeholder="Cidade / UF"
+                  value={form.cidadeUf}
+                  onChange={(e) => setForm({ ...form, cidadeUf: e.target.value })}
+                  style={{ padding: 10, borderRadius: 8, border: "1px solid #cbd5e1" }}
+                />
 
                 <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 4 }}>
-                  <button type="button" className="botao-ref" onClick={fecharLead} style={{ padding: "10px 14px" }}>
+                  <button
+                    type="button"
+                    className="botao-ref"
+                    onClick={fecharLead}
+                    style={{ padding: "10px 14px" }}
+                  >
                     Cancelar
                   </button>
                   <button type="submit" className="botao-ref botao-ref--primario">
@@ -370,3 +432,9 @@ export default function RodaPe({
     </>
   );
 }
+```[cite: 4, 6]
+
+Depois de colar em `src/components/RodaPe.jsx`, corre no terminal:
+
+```cmd
+npm run build && git add src\components\RodaPe.jsx && git commit -m "feat: modal de Integridade e Governanca no RodaPe" && git push origin main
