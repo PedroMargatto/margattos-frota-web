@@ -6,6 +6,7 @@ import PainelGestorSistema from "./components/PainelGestorSistema";
 import { SessaoProvider, useSessao } from "./auth/SessaoContext";
 import PaginaIntegridade from "./components/PaginaIntegridade";
 import SimuladorHomeFrota from "./components/SimuladorHomeFrota";
+import RodaPe from "./components/RodaPe";
 import { PAPEIS, PLANOS_EMPRESA } from "./auth/permissoes";
 import {
   buscarEmpresaPorCodigo,
@@ -2081,11 +2082,9 @@ function AppConteudo() {
             <SimuladorHomeFrota onSolicitarAcesso={() => solicitarAcessoSistema("veiculos", "operacao")} />
           </main>
         )}
-
-        <footer id="rodape-institucional" className="site-footer">
-          <div className="footer-bottom"><span>© 2026 Margatto&apos;s Frotas. Todos os direitos reservados.</span><span>Uberaba — MG · React + Vite</span></div>
-        </footer>
-
+          <RodaPe
+            onSolicitarAcesso={(modulo, perfil) => solicitarAcessoSistema(modulo, perfil)}
+          />        
         {modalLoginAberto && (
           <div role="dialog" aria-modal="true" style={{ position: "fixed", inset: 0, background: "rgba(13, 27, 42, 0.65)", display: "grid", placeItems: "center", padding: 16, zIndex: 999 }} onClick={() => setModalLoginAberto(false)}>
             <form className="panel" style={{ width: "100%", maxWidth: 440 }} onSubmit={confirmarLogin} onClick={(e) => e.stopPropagation()}>
