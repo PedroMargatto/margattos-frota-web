@@ -1,4 +1,4 @@
-import { Component, useEffect, useMemo, useState } from "react";
+import React, { Component, useEffect, useMemo, useState } from "react";
 import DashboardBIInterativo from "./components/DashboardBIInterativo";
 import RelatoriosCatalogoPanel from "./components/RelatoriosCatalogoPanel";
 import GestaoFuncionariosEmpresaPanel from "./components/GestaoFuncionariosEmpresaPanel";
