@@ -53,13 +53,9 @@ const TEXTOS_INFO = {
   },
 };
 
-export default function RodaPe({
-  onNavegarSecao,
-  onAbrirIntegridade,
-  onSolicitarAcesso,
-}) {
+export default function RodaPe({ onNavegarSecao }) {
   const [infoModal, setInfoModal] = useState(null);
-  const [leadModo, setLeadModo] = useState(null); // "parceria" | "demo" | "contato" | "ouvidoria"
+  const [leadModo, setLeadModo] = useState(null);
   const [enviado, setEnviado] = useState(false);
   const [form, setForm] = useState({
     nome: "",
@@ -275,7 +271,6 @@ export default function RodaPe({
         </div>
       </footer>
 
-      {/* Modal informativo (Produto, Empresa, Recursos, Legal) */}
       {infoModal && (
         <div
           role="dialog"
@@ -317,7 +312,6 @@ export default function RodaPe({
         </div>
       )}
 
-      {/* Modal de formulário rápido (Seja parceiro, Solicitar demo, Contato, Ouvidoria) */}
       {leadModo && (
         <div
           role="dialog"
@@ -432,9 +426,3 @@ export default function RodaPe({
     </>
   );
 }
-```[cite: 4, 6]
-
-Depois de colar em `src/components/RodaPe.jsx`, corre no terminal:
-
-```cmd
-npm run build && git add src\components\RodaPe.jsx && git commit -m "feat: modal de Integridade e Governanca no RodaPe" && git push origin main
