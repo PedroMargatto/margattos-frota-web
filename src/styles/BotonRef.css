@@ -1,0 +1,36 @@
+/* Estilos de referência para botões e links de ação do RodaPe e modais */
+.botao-ref {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font: inherit;
+  text-decoration: none;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.15s ease;
+}
+
+.botao-ref:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.botao-ref--primario {
+  padding: 10px 16px;
+  font-weight: 600;
+}
+
+.botao-ref--link {
+  background: transparent;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  text-align: left;
+}
+
+.botao-ref--link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

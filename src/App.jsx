@@ -7,6 +7,7 @@ import { SessaoProvider, useSessao } from "./auth/SessaoContext";
 import PaginaIntegridade from "./components/PaginaIntegridade";
 import SimuladorHomeFrota from "./components/SimuladorHomeFrota";
 import RodaPe from "./components/RodaPe";
+import "./styles/BotonRef.css";
 import { PAPEIS, PLANOS_EMPRESA } from "./auth/permissoes";
 import {
   buscarEmpresaPorCodigo,
