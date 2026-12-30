@@ -7,6 +7,7 @@ import { SessaoProvider, useSessao } from "./auth/SessaoContext";
 import PaginaIntegridade from "./components/PaginaIntegridade";
 import SimuladorHomeFrota from "./components/SimuladorHomeFrota";
 import RodaPe from "./components/RodaPe";
+import ModalVeiculoCompleto from "./components/ModalVeiculoCompleto";
 import "./styles/BotonRef.css";
 import { PAPEIS, PLANOS_EMPRESA } from "./auth/permissoes";
 import {
@@ -24,6 +25,8 @@ import {
   validarCadastroVeiculoDaEmpresa,
 } from "./auth/SaasIntegracaoGuard";
 
+const [modalVeiculoAberto, setModalVeiculoAberto] = useState(false);
+const [veiculoEmEdicao, setVeiculoEmEdicao] = useState(null);
 const STORAGE_KEY_OPERACAO = "margatto_frotas_operacao_v1";
 const STORAGE_KEY_BACKUPS = "margatto_frotas_backups_v1";
 const ENDPOINT_CONVITE_EMAIL = import.meta?.env?.VITE_CONVITE_EMAIL_URL || "";
