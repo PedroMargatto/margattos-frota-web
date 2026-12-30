@@ -1941,8 +1941,12 @@ function AppConteudo() {
         </header>
 
         {paginaPublica === "integridade" ? (
-          <main><PaginaIntegridade onVoltarInicio={() => setPaginaPublica("home")} /></main>
-        ) : (
+          <main>
+             <IntegridadeErrorBoundary onVoltar={() => setPaginaPublica("home")}>
+             <PaginaIntegridade onVoltarInicio={() => setPaginaPublica("home")} />
+            </IntegridadeErrorBoundary>
+          </main>
+                ) : (
           <main>
             <section className="hero">
               <div>
@@ -2207,6 +2211,29 @@ function AppConteudo() {
       )}
     </div>
   );
+}
+class IntegridadeErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { erro: null };
+  }
+  static getDerivedStateFromError(error) {
+    return { erro: error };
+  }
+  render() {
+    if (this.state.erro) {
+      return (
+        <section className="panel" style={{ margin: 24 }}>
+          <h2 style={{ color: "#b91c1c", marginTop: 0 }}>Falha ao carregar Integridade</h2>
+          <p className="muted">{String(this.state.erro?.message || this.state.erro)}</p>
+          <button type="button" className="btn-primary" onClick={this.props.onVoltar}>
+            Voltar ao início
+          </button>
+        </section>
+      );
+    }
+    return this.props.children;
+  }
 }
 
 export default function App() {
