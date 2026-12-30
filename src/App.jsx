@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import { Component, useEffect, useMemo, useState } from "react";
 import DashboardBIInterativo from "./components/DashboardBIInterativo";
 import RelatoriosCatalogoPanel from "./components/RelatoriosCatalogoPanel";
 import GestaoFuncionariosEmpresaPanel from "./components/GestaoFuncionariosEmpresaPanel";
@@ -1942,11 +1942,11 @@ function AppConteudo() {
 
         {paginaPublica === "integridade" ? (
           <main>
-             <IntegridadeErrorBoundary onVoltar={() => setPaginaPublica("home")}>
-             <PaginaIntegridade onVoltarInicio={() => setPaginaPublica("home")} />
+            <IntegridadeErrorBoundary onVoltar={() => setPaginaPublica("home")}>
+              <PaginaIntegridade onVoltarInicio={() => setPaginaPublica("home")} />
             </IntegridadeErrorBoundary>
           </main>
-                ) : (
+        ) : (
           <main>
             <section className="hero">
               <div>
@@ -2212,7 +2212,8 @@ function AppConteudo() {
     </div>
   );
 }
-class IntegridadeErrorBoundary extends React.Component {
+
+class IntegridadeErrorBoundary extends Component {
   constructor(props) {
     super(props);
     this.state = { erro: null };
