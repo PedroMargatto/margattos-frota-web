@@ -25,7 +25,6 @@ import {
   validarCadastroVeiculoDaEmpresa,
 } from "./auth/SaasIntegracaoGuard";
 
-
 const STORAGE_KEY_OPERACAO = "margatto_frotas_operacao_v1";
 const STORAGE_KEY_BACKUPS = "margatto_frotas_backups_v1";
 const ENDPOINT_CONVITE_EMAIL = import.meta?.env?.VITE_CONVITE_EMAIL_URL || "";
@@ -325,9 +324,9 @@ function AppConteudo() {
     }
     return {};
   });
-  const [logado, setLogado] = useState(false);
   const [modalVeiculoAberto, setModalVeiculoAberto] = useState(false);
   const [veiculoEmEdicao, setVeiculoEmEdicao] = useState(null);
+  const [logado, setLogado] = useState(false);
   const [modalLoginAberto, setModalLoginAberto] = useState(false);
   const [destinoPosLogin, setDestinoPosLogin] = useState({ modulo: "veiculos", aba: "operacao" });
   const [idEmpresaLogin, setIdEmpresaLogin] = useState("");
@@ -365,14 +364,6 @@ function AppConteudo() {
   const [novoUsuarioEmail, setNovoUsuarioEmail] = useState("");
   const [novoUsuarioTelefone, setNovoUsuarioTelefone] = useState("");
   const [novoUsuarioPerfil, setNovoUsuarioPerfil] = useState("executor");
-
-  const [modalCadastroVeiculoAberto, setModalCadastroVeiculoAberto] = useState(false);
-  const [veiculoEditandoId, setVeiculoEditandoId] = useState(null);
-  const [novaPlaca, setNovaPlaca] = useState("");
-  const [novoModelo, setNovoModelo] = useState("");
-  const [novoStatus, setNovoStatus] = useState("Ativo");
-  const [novoKmAtual, setNovoKmAtual] = useState("0");
-  const [novaRevisaoPendente, setNovaRevisaoPendente] = useState(false);
 
   const [modalMotoristaAberto, setModalMotoristaAberto] = useState(false);
   const [motoristaEditandoId, setMotoristaEditandoId] = useState(null);
@@ -815,7 +806,8 @@ function AppConteudo() {
     setPaginaPublica("home");
     setModalLoginAberto(false);
     setModalUsuarioAberto(false);
-    setModalCadastroVeiculoAberto(false);
+    setModalVeiculoAberto(false);
+    setVeiculoEmEdicao(null);
     setModalMotoristaAberto(false);
     setModalSolicitacaoAberto(false);
     setConfirmacaoExclusao(null);
@@ -1258,55 +1250,53 @@ function AppConteudo() {
   const abrirCadastroVeiculo = () => {
     const checagem = validarCadastroVeiculoDaEmpresa({ empresa: empresaAtual, veiculos: veiculosEmpresa, empresaId: empresaEfetivaId });
     if (!checagem.permitido) return notificar(checagem.motivo);
-    setVeiculoEditandoId(null);
-    setNovaPlaca("");
-    setNovoModelo("");
-    setNovoStatus("Ativo");
-    setNovoKmAtual("0");
-    setNovaRevisaoPendente(false);
-    setModalCadastroVeiculoAberto(true);
+    setVeiculoEmEdicao(null);
+    setModalVeiculoAberto(true);
   };
 
   const abrirEditarVeiculo = (v) => {
-    setVeiculoEditandoId(v.id);
-    setNovaPlaca(v.placa || "");
-    setNovoModelo(v.modelo || "");
-    setNovoStatus(v.status || "Ativo");
-    setNovoKmAtual(String(v.kmAtual ?? 0));
-    setNovaRevisaoPendente(Boolean(v.revisaoPendente));
-    setModalCadastroVeiculoAberto(true);
+    setVeiculoEmEdicao(v);
+    setModalVeiculoAberto(true);
   };
 
-  const salvarNovoVeiculo = (e) => {
-    e.preventDefault();
-    const placaLimpa = novaPlaca.trim().toUpperCase();
-    if (!placaLimpa || !novoModelo.trim()) return;
-    if (veiculoEditandoId !== null) {
-      setFrotaBase((prev) => ({
-        ...prev,
-        veiculos: prev.veiculos.map((v) =>
-          Number(v.id) === Number(veiculoEditandoId)
-            ? { ...v, placa: placaLimpa, modelo: novoModelo.trim(), status: novoStatus, kmAtual: Number(novoKmAtual || 0), revisaoPendente: Boolean(novaRevisaoPendente) }
-            : v
-        ),
-      }));
-      setModalCadastroVeiculoAberto(false);
-      setVeiculoEditandoId(null);
-      return notificar(`Veículo ${placaLimpa} atualizado.`);
-    }
-    const checagem = validarCadastroVeiculoDaEmpresa({ empresa: empresaAtual, veiculos: veiculosEmpresa, empresaId: empresaEfetivaId });
-    if (!checagem.permitido) return notificar(checagem.motivo);
+  const handleSalvarVeiculoCompleto = (dadosVeiculo) => {
+    const idAlvo = veiculoEmEdicao?.id ?? Date.now();
+    const statusNormalizado = dadosVeiculo.situacao || dadosVeiculo.status || "Garagem";
+    const registro = {
+      ...veiculoEmEdicao,
+      ...dadosVeiculo,
+      id: idAlvo,
+      empresaId: veiculoEmEdicao?.empresaId || empresaEfetivaId,
+      status: statusNormalizado,
+      kmAtual: Number(dadosVeiculo.kmAtual ?? 0),
+      revisaoPendente: Boolean(dadosVeiculo.revisaoPendente),
+    };
 
-    const novo = { id: Date.now(), empresaId: empresaEfetivaId, placa: placaLimpa, modelo: novoModelo.trim(), status: novoStatus, kmAtual: Number(novoKmAtual || 0), revisaoPendente: Boolean(novaRevisaoPendente) };
-    setFrotaBase((prev) => ({ ...prev, veiculos: [...prev.veiculos, novo] }));
-    setVeiculoSelecionadoId(novo.id);
-    setVeiculoIdLancamento(novo.id);
-    setVeiculosMarcadosIds([novo.id]);
-    setSolVeiculoId(novo.id);
-    setModalCadastroVeiculoAberto(false);
+    if (!veiculoEmEdicao) {
+      const checagem = validarCadastroVeiculoDaEmpresa({ empresa: empresaAtual, veiculos: veiculosEmpresa, empresaId: empresaEfetivaId });
+      if (!checagem.permitido) return notificar(checagem.motivo);
+    }
+
+    setFrotaBase((prev) => {
+      const lista = Array.isArray(prev.veiculos) ? prev.veiculos : [];
+      const existe = lista.some((v) => Number(v.id) === Number(idAlvo));
+      return {
+        ...prev,
+        veiculos: existe
+          ? lista.map((v) => (Number(v.id) === Number(idAlvo) ? registro : v))
+          : [...lista, registro],
+      };
+    });
+
+    setVeiculoSelecionadoId(idAlvo);
+    setVeiculoIdLancamento(idAlvo);
+    setVeiculosMarcadosIds([idAlvo]);
+    setSolVeiculoId(idAlvo);
+    setModalVeiculoAberto(false);
+    setVeiculoEmEdicao(null);
     setModuloAtivo("veiculos");
     setAbaAtiva("operacao");
-    notificar(`Veículo ${novo.placa} — ${novo.modelo} cadastrado.`);
+    notificar(`Veículo ${registro.placa} — ${registro.modelo || ""} guardado.`);
   };
 
   const abrirCadastroMotorista = () => {
@@ -1584,7 +1574,6 @@ function AppConteudo() {
     </label>
   );
 
-  // CRUDs operacionais
   const lancarAbastecimentoDireto = (e) => {
     e.preventDefault();
     const alvoId = Number(veiculoIdLancamento || veiculoSelecionado?.id || veiculosEmpresa[0]?.id);
@@ -2008,38 +1997,10 @@ function AppConteudo() {
             <div className="logo-icon">M</div><div>MARGATTO&apos;S<span>FROTAS</span></div>
           </div>
           <nav aria-label="Navegação do site">
-            <button
-              type="button"
-              className={paginaPublica === "home" ? "active" : ""}
-              onClick={() => { setPaginaPublica("home"); window.scrollTo({ top: 0, behavior: "smooth" }); }}
-            >
-              Início
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setPaginaPublica("home");
-                setTimeout(() => document.getElementById("demonstracao-bi")?.scrollIntoView({ behavior: "smooth" }), 0);
-              }}
-            >
-              Recursos
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setPaginaPublica("home");
-                setTimeout(() => document.getElementById("rodape-institucional")?.scrollIntoView({ behavior: "smooth" }), 0);
-              }}
-            >
-              Sobre
-            </button>
-            <button
-              type="button"
-              className={paginaPublica === "integridade" ? "active" : ""}
-              onClick={() => { setPaginaPublica("integridade"); window.scrollTo({ top: 0, behavior: "smooth" }); }}
-            >
-              Integridade
-            </button>
+            <button type="button" className={paginaPublica === "home" ? "active" : ""} onClick={() => { setPaginaPublica("home"); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Início</button>
+            <button type="button" onClick={() => { setPaginaPublica("home"); setTimeout(() => document.getElementById("demonstracao-bi")?.scrollIntoView({ behavior: "smooth" }), 0); }}>Recursos</button>
+            <button type="button" onClick={() => { setPaginaPublica("home"); setTimeout(() => document.getElementById("rodape-institucional")?.scrollIntoView({ behavior: "smooth" }), 0); }}>Sobre</button>
+            <button type="button" className={paginaPublica === "integridade" ? "active" : ""} onClick={() => { setPaginaPublica("integridade"); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Integridade</button>
           </nav>
           <div className="header-actions">
             <button type="button" className="btn-outline-sm" onClick={() => solicitarAcessoSistema("veiculos", "operacao")}>Entrar no Sistema</button>
@@ -2047,9 +2008,7 @@ function AppConteudo() {
         </header>
 
         {paginaPublica === "integridade" ? (
-          <main>
-            <PaginaIntegridade onVoltarInicio={() => setPaginaPublica("home")} />
-          </main>
+          <main><PaginaIntegridade onVoltarInicio={() => setPaginaPublica("home")} /></main>
         ) : (
           <main>
             <section className="hero">
@@ -2087,9 +2046,7 @@ function AppConteudo() {
             <SimuladorHomeFrota onSolicitarAcesso={() => solicitarAcessoSistema("veiculos", "operacao")} />
           </main>
         )}
-          <RodaPe
-            onSolicitarAcesso={(modulo, perfil) => solicitarAcessoSistema(modulo, perfil)}
-          />        
+        <RodaPe onSolicitarAcesso={(modulo, perfil) => solicitarAcessoSistema(modulo, perfil)} />
         {modalLoginAberto && (
           <div role="dialog" aria-modal="true" style={{ position: "fixed", inset: 0, background: "rgba(13, 27, 42, 0.65)", display: "grid", placeItems: "center", padding: 16, zIndex: 999 }} onClick={() => setModalLoginAberto(false)}>
             <form className="panel" style={{ width: "100%", maxWidth: 440 }} onSubmit={confirmarLogin} onClick={(e) => e.stopPropagation()}>
@@ -2097,39 +2054,21 @@ function AppConteudo() {
               <div style={{ display: "grid", gap: 12, marginBottom: 16 }}>
                 <label style={{ display: "grid", gap: 4, fontSize: "0.9rem", fontWeight: 600 }}>
                   Perfil de Acesso
-                  <select
-                    value={perfilLogado}
-                    onChange={(e) => {
-                      setPerfilLogado(e.target.value);
-                      setErroLogin("");
-                    }}
-                    style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }}
-                  >
+                  <select value={perfilLogado} onChange={(e) => { setPerfilLogado(e.target.value); setErroLogin(""); }} style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }}>
                     <option value="super_admin">Gestor do Sistema (SUPER_ADMIN)</option>
                     {PERFIS_USUARIO.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
                   </select>
                 </label>
-
                 {perfilLogado !== "super_admin" && (
                   <label style={{ display: "grid", gap: 4, fontSize: "0.9rem", fontWeight: 600 }}>
                     ID / EMPRESA
-                    <input
-                      type="text"
-                      required
-                      autoComplete="off"
-                      value={idEmpresaLogin}
-                      onChange={(e) => setIdEmpresaLogin(e.target.value)}
-                      placeholder="Ex.: 012026"
-                      style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }}
-                    />
+                    <input type="text" required autoComplete="off" value={idEmpresaLogin} onChange={(e) => setIdEmpresaLogin(e.target.value)} placeholder="Ex.: 012026" style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }} />
                   </label>
                 )}
-
                 <label style={{ display: "grid", gap: 4, fontSize: "0.9rem", fontWeight: 600 }}>
                   E-mail
                   <input type="text" required value={usuarioLogin} onChange={(e) => setUsuarioLogin(e.target.value)} placeholder="seu@email.com" style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }} />
                 </label>
-
                 <label style={{ display: "grid", gap: 4, fontSize: "0.9rem", fontWeight: 600 }}>
                   Senha
                   <input type="password" required value={senhaLogin} onChange={(e) => setSenhaLogin(e.target.value)} placeholder="Digite sua senha" style={{ padding: 10, borderRadius: 8, border: "1px solid var(--borda)" }} />
@@ -2272,21 +2211,15 @@ function AppConteudo() {
         </div>
       )}
 
-      {modalCadastroVeiculoAberto && (
-        <div role="dialog" aria-modal="true" style={{ position: "fixed", inset: 0, background: "rgba(13, 27, 42, 0.65)", display: "grid", placeItems: "center", padding: 16, zIndex: 999 }} onClick={() => setModalCadastroVeiculoAberto(false)}>
-          <form className="panel" style={{ width: "100%", maxWidth: 460 }} onSubmit={salvarNovoVeiculo} onClick={(e) => e.stopPropagation()}>
-            <div className="dash-card-header"><h2 style={{ margin: 0 }}>{veiculoEditandoId ? "Atualizar Veículo" : "Cadastrar Veículo"}</h2><button type="button" className="btn-secondary" onClick={() => setModalCadastroVeiculoAberto(false)}>Fechar</button></div>
-            <div style={{ display: "grid", gap: 12, marginBottom: 16 }}>
-              <label>Placa<input value={novaPlaca} onChange={(e) => setNovaPlaca(e.target.value)} /></label>
-              <label>Modelo<input value={novoModelo} onChange={(e) => setNovoModelo(e.target.value)} /></label>
-              <label>Status<select value={novoStatus} onChange={(e) => setNovoStatus(e.target.value)}><option value="Ativo">Ativo</option><option value="Em rota">Em rota</option><option value="Em manutenção">Em manutenção</option></select></label>
-              <label>KM Atual<input type="number" value={novoKmAtual} onChange={(e) => setNovoKmAtual(e.target.value)} /></label>
-              <label><input type="checkbox" checked={novaRevisaoPendente} onChange={(e) => setNovaRevisaoPendente(e.target.checked)} /> Revisão pendente</label>
-            </div>
-            <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}><button type="button" className="btn-secondary" onClick={() => setModalCadastroVeiculoAberto(false)}>Cancelar</button><button type="submit" className="btn-primary">Salvar</button></div>
-          </form>
-        </div>
-      )}
+      <ModalVeiculoCompleto
+        aberto={modalVeiculoAberto}
+        veiculoInicial={veiculoEmEdicao}
+        onFechar={() => {
+          setModalVeiculoAberto(false);
+          setVeiculoEmEdicao(null);
+        }}
+        onSalvar={handleSalvarVeiculoCompleto}
+      />
 
       {modalMotoristaAberto && (
         <div role="dialog" aria-modal="true" style={{ position: "fixed", inset: 0, background: "rgba(13, 27, 42, 0.65)", display: "grid", placeItems: "center", padding: 16, zIndex: 999 }} onClick={() => setModalMotoristaAberto(false)}>
