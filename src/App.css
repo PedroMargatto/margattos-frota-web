@@ -869,3 +869,53 @@ div[role="dialog"][aria-modal="true"] {
 .cards-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
 .doc-card { background: #fff; border: 1px solid #dbe4ef; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
 .ouvidoria-box { background: #fff; border: 1px solid #dbe4ef; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(13, 27, 42, 0.72);
+}
+
+.modal-card {
+  width: min(680px, 100%);
+  max-height: 85vh;
+  overflow-y: auto;
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #dbe4ef;
+  border-radius: 14px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: 0 20px 48px rgba(13, 27, 42, 0.28);
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.modal-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 12px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.doc-card {
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #dbe4ef;
+  border-radius: 12px;
+  padding: 16px;
+}
