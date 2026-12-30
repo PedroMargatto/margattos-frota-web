@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { DOCS_POR_ID, INTEGRIDADE_DOCS } from "../data/integridadeDocs";
 
 const DOCS_SEGuros = Array.isArray(INTEGRIDADE_DOCS) ? INTEGRIDADE_DOCS : [];
