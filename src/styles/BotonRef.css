@@ -34,3 +34,17 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.site-footer .botao-ref--link,
+.rodape-colunas .botao-ref--link {
+  color: #e2e8f0;
+  background: transparent;
+}
+
+.site-footer .botao-ref--link:hover,
+.rodape-colunas .botao-ref--link:hover,
+.site-footer .botao-ref--link:focus-visible,
+.rodape-colunas .botao-ref--link:focus-visible {
+  color: #ffffff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
