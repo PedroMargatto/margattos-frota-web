@@ -25,8 +25,7 @@ import {
   validarCadastroVeiculoDaEmpresa,
 } from "./auth/SaasIntegracaoGuard";
 
-const [modalVeiculoAberto, setModalVeiculoAberto] = useState(false);
-const [veiculoEmEdicao, setVeiculoEmEdicao] = useState(null);
+
 const STORAGE_KEY_OPERACAO = "margatto_frotas_operacao_v1";
 const STORAGE_KEY_BACKUPS = "margatto_frotas_backups_v1";
 const ENDPOINT_CONVITE_EMAIL = import.meta?.env?.VITE_CONVITE_EMAIL_URL || "";
@@ -327,6 +326,8 @@ function AppConteudo() {
     return {};
   });
   const [logado, setLogado] = useState(false);
+  const [modalVeiculoAberto, setModalVeiculoAberto] = useState(false);
+  const [veiculoEmEdicao, setVeiculoEmEdicao] = useState(null);
   const [modalLoginAberto, setModalLoginAberto] = useState(false);
   const [destinoPosLogin, setDestinoPosLogin] = useState({ modulo: "veiculos", aba: "operacao" });
   const [idEmpresaLogin, setIdEmpresaLogin] = useState("");
