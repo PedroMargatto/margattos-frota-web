@@ -5,6 +5,7 @@ import GestaoFuncionariosEmpresaPanel from "./components/GestaoFuncionariosEmpre
 import PainelGestorSistema from "./components/PainelGestorSistema";
 import { SessaoProvider, useSessao } from "./auth/SessaoContext";
 import PaginaIntegridade from "./components/PaginaIntegridade";
+import PaginaProdutosServicos from "./components/PaginaProdutosServicos";
 import SimuladorHomeFrota from "./components/SimuladorHomeFrota";
 import RodaPe from "./components/RodaPe";
 import ModalVeiculoCompleto from "./components/ModalVeiculoCompleto";
@@ -1473,7 +1474,6 @@ function AppConteudo() {
     }
   };
 
-  // --- Troca de Óleo, Depreciação, Multas, Bateria, Pneus, Revisão, Encargos ---
   const lancarTrocaOleo = (e) => {
     e.preventDefault();
     const alvoId = Number(veiculoIdLancamento || veiculoSelecionado?.id || veiculosEmpresa[0]?.id);
@@ -2155,7 +2155,7 @@ function AppConteudo() {
           <nav aria-label="Navegação do site">
             <button type="button" className={paginaPublica === "home" ? "active" : ""} onClick={() => { setPaginaPublica("home"); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Início</button>
             <button type="button" onClick={() => { setPaginaPublica("home"); setTimeout(() => document.getElementById("demonstracao-bi")?.scrollIntoView({ behavior: "smooth" }), 0); }}>Recursos</button>
-            <button type="button" onClick={() => { setPaginaPublica("home"); setTimeout(() => document.getElementById("rodape-institucional")?.scrollIntoView({ behavior: "smooth" }), 0); }}>Sobre</button>
+            <button type="button" className={paginaPublica === "produtos" ? "active" : ""} onClick={() => { setPaginaPublica("produtos"); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Produtos e Serviços</button>
             <button type="button" className={paginaPublica === "integridade" ? "active" : ""} onClick={() => { setPaginaPublica("integridade"); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Integridade</button>
           </nav>
           <div className="header-actions">
@@ -2167,6 +2167,12 @@ function AppConteudo() {
           <main>
             <IntegridadeErrorBoundary onVoltar={() => setPaginaPublica("home")}>
               <PaginaIntegridade onVoltarInicio={() => setPaginaPublica("home")} />
+            </IntegridadeErrorBoundary>
+          </main>
+        ) : paginaPublica === "produtos" ? (
+          <main>
+            <IntegridadeErrorBoundary onVoltar={() => setPaginaPublica("home")}>
+              <PaginaProdutosServicos onVoltarInicio={() => setPaginaPublica("home")} />
             </IntegridadeErrorBoundary>
           </main>
         ) : (
