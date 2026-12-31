@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { CATALOGO_RELATORIOS, construirRelatorio } from "./relatorios/relatoriosBuilders";
 import { useSessao } from "../auth/SessaoContext";
+import "./relatoriosPreview.css";
 
 function usarSessaoSegura() {
   try {
