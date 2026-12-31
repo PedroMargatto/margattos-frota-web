@@ -137,7 +137,9 @@ main,
   font-size: 0.9rem;
 }
 
-/* Faixa de Operação */
+/* =========================================================
+   FAIXA DE OPERAÇÃO
+   ========================================================= */
 .operacao-strip {
   background: var(--card);
   border: 1px solid var(--borda);
@@ -196,7 +198,9 @@ main,
   color: #ffffff;
 }
 
-/* Grade Principal + Menu Lateral Escuro */
+/* =========================================================
+   GRADE PRINCIPAL + MENU LATERAL ESCURO
+   ========================================================= */
 .workspace-grid {
   display: grid;
   grid-template-columns: 240px minmax(0, 1fr);
@@ -286,7 +290,7 @@ main,
 }
 
 /* =========================================================
-   COMPONENTES LEGADOS / COMPARTILHADOS
+   COMPONENTES COMPARTILHADOS
    ========================================================= */
 .logo {
   display: flex;
@@ -512,7 +516,102 @@ th {
   color: #9a3412;
 }
 
-/* Dashboard estilo BI / VEC Fleet */
+/* =========================================================
+   CATÁLOGO DE RELATÓRIOS (R01–R18)
+   ========================================================= */
+.relatorios-filtros,
+.catalogo-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin: 14px 0 16px;
+}
+
+.relatorios-filtros input[type="search"],
+.relatorios-filtros input[type="text"],
+.catalogo-filtros input {
+  flex: 1 1 260px;
+  min-width: 220px;
+  padding: 9px 12px;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--texto);
+  font-size: 0.92rem;
+}
+
+.relatorios-filtros select,
+.catalogo-filtros select {
+  padding: 9px 12px;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--azul-marinho);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.relatorios-lista,
+.catalogo-lista,
+.relatorios-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.relatorios-lista button,
+.catalogo-lista button,
+button[data-relatorio],
+.relatorio-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border: 1px solid var(--borda);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--azul-marinho);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.15s ease;
+}
+
+.relatorios-lista button:hover,
+.catalogo-lista button:hover,
+button[data-relatorio]:hover,
+.relatorio-chip:hover {
+  background: #eef4fb;
+  border-color: var(--azul-acao);
+}
+
+.relatorios-lista button.ativo,
+.catalogo-lista button.ativo,
+button[data-relatorio].ativo,
+.relatorio-chip.ativo,
+.relatorio-chip.active {
+  background: var(--azul-acao);
+  border-color: var(--azul-acao);
+  color: #ffffff;
+}
+
+.relatorio-resumo-barra,
+.catalogo-resumo {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0 12px;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+/* =========================================================
+   DASHBOARD ESTILO BI / VEC FLEET
+   ========================================================= */
 .dashboard-showcase {
   width: 100%;
   margin-top: 8px;
@@ -658,7 +757,104 @@ th {
   font-size: 0.82rem;
 }
 
-/* Rodapé institucional azul */
+/* =========================================================
+   INTEGRIDADE E GOVERNANÇA
+   ========================================================= */
+.integridade-page {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 24px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.integridade-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+}
+
+.doc-card {
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid var(--borda);
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ouvidoria-box {
+  background: #ffffff;
+  border: 1px solid var(--borda);
+  border-radius: 12px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* =========================================================
+   MODAIS E OVERLAYS
+   ========================================================= */
+.modal-backdrop,
+div[role="dialog"][aria-modal="true"] {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(13, 27, 42, 0.72);
+  overflow-y: auto;
+}
+
+.modal-card {
+  width: min(680px, 100%);
+  max-height: 85vh;
+  overflow-y: auto;
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid var(--borda);
+  border-radius: 14px;
+  padding: 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: 0 20px 48px rgba(13, 27, 42, 0.28);
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.modal-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 12px;
+  border-top: 1px solid #e2e8f0;
+}
+
+/* =========================================================
+   RODAPÉ INSTITUCIONAL
+   ========================================================= */
 .site-footer {
   width: 100%;
   background: var(--azul-escuro);
@@ -718,47 +914,6 @@ th {
   color: #8fa3b8;
 }
 
-/* Modais do PainelGestorSistema e overlays */
-.modal-backdrop,
-div[role="dialog"][aria-modal="true"] {
-  position: fixed;
-  inset: 0;
-  z-index: 1200;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  background: rgba(13, 27, 42, 0.65);
-  overflow-y: auto;
-}
-
-@media (max-width: 900px) {
-  .workspace-grid {
-    grid-template-columns: 1fr;
-  }
-  .hero {
-    grid-template-columns: 1fr;
-    padding: 24px;
-  }
-  .footer-grid {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
-@media (max-width: 860px) {
-  .dash-shell {
-    grid-template-columns: 1fr;
-  }
-  .dash-top-kpis {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 560px) {
-  .footer-grid {
-    grid-template-columns: 1fr;
-  }
-}
 .rodape-colunas {
   background: #0b1320;
   color: #cbd5e1;
@@ -848,74 +1003,41 @@ div[role="dialog"][aria-modal="true"] {
   text-decoration: none;
 }
 
+/* =========================================================
+   RESPONSIVO
+   ========================================================= */
 @media (max-width: 900px) {
+  .workspace-grid {
+    grid-template-columns: 1fr;
+  }
+  .hero {
+    grid-template-columns: 1fr;
+    padding: 24px;
+  }
+  .footer-grid {
+    grid-template-columns: 1fr 1fr;
+  }
   .rodape-grid {
     grid-template-columns: repeat(2, minmax(140px, 1fr));
   }
 }
 
+@media (max-width: 860px) {
+  .dash-shell {
+    grid-template-columns: 1fr;
+  }
+  .dash-top-kpis {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 560px) {
+  .footer-grid,
   .rodape-grid {
     grid-template-columns: 1fr;
   }
-
   .rodape-base {
     flex-direction: column;
     align-items: flex-start;
   }
-}
-.integridade-page { max-width: 1120px; margin: 0 auto; padding: 24px 16px; display: flex; flex-direction: column; gap: 24px; }
-.integridade-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
-.cards-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
-.doc-card { background: #fff; border: 1px solid #dbe4ef; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
-.ouvidoria-box { background: #fff; border: 1px solid #dbe4ef; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 1200;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  background: rgba(13, 27, 42, 0.72);
-}
-
-.modal-card {
-  width: min(680px, 100%);
-  max-height: 85vh;
-  overflow-y: auto;
-  background: #ffffff;
-  color: #0f172a;
-  border: 1px solid #dbe4ef;
-  border-radius: 14px;
-  padding: 22px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  box-shadow: 0 20px 48px rgba(13, 27, 42, 0.28);
-}
-
-.modal-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 12px;
-}
-
-.modal-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  padding-top: 12px;
-  border-top: 1px solid #e2e8f0;
-}
-
-.doc-card {
-  background: #ffffff;
-  color: #0f172a;
-  border: 1px solid #dbe4ef;
-  border-radius: 12px;
-  padding: 16px;
 }
