@@ -322,7 +322,6 @@ function AppConteudo() {
     return {};
   });
 
-  // Modais completos (única fonte de verdade — sem duplicações)
   const [modalVeiculoAberto, setModalVeiculoAberto] = useState(false);
   const [veiculoEmEdicao, setVeiculoEmEdicao] = useState(null);
 
@@ -1105,7 +1104,6 @@ function AppConteudo() {
     notificar(`Usuário ${novo.nome} (${labelPerfil(novo.perfil)}) cadastrado.`);
   };
 
-  // --- Veículos ---
   const abrirCadastroVeiculo = () => {
     const checagem = validarCadastroVeiculoDaEmpresa({ empresa: empresaAtual, veiculos: veiculosEmpresa, empresaId: empresaEfetivaId });
     if (!checagem.permitido) return notificar(checagem.motivo);
@@ -1145,7 +1143,6 @@ function AppConteudo() {
     notificar(`Veículo ${registro.placa} — ${registro.modelo || ""} guardado.`);
   };
 
-  // --- Abastecimento (Modal Completo) ---
   const abrirNovoAbastecimento = (veiculoInicialId) => {
     const vId = veiculoInicialId || veiculoSelecionado?.id || veiculosEmpresa[0]?.id || "";
     setAbastecimentoEditando(vId ? { veiculoId: vId } : null);
@@ -1197,7 +1194,6 @@ function AppConteudo() {
     },
   });
 
-  // --- Motorista (Modal Completo com CNH) ---
   const abrirCadastroMotorista = () => {
     setMotoristaEditando(null);
     setModalMotoristaAberto(true);
@@ -1246,7 +1242,6 @@ function AppConteudo() {
     });
   };
 
-  // --- Manutenção (Modal Completo) ---
   const abrirNovaManutencao = (veiculoInicialId) => {
     const vId = veiculoInicialId || veiculoSelecionado?.id || veiculosEmpresa[0]?.id || "";
     setManutencaoEditando(vId ? { veiculoId: vId } : null);
@@ -1291,7 +1286,6 @@ function AppConteudo() {
     },
   });
 
-  // --- Solicitações & Devolução ---
   const abrirModalSolicitacao = (veiculoInicialId) => {
     const vId = veiculoInicialId || (veiculoSelecionado ? veiculoSelecionado.id : veiculosEmpresa[0]?.id || 1);
     const v = mapaVeiculos[Number(vId)];
@@ -1467,6 +1461,18 @@ function AppConteudo() {
     </label>
   );
 
+  const selecionarAbaManutencao = (aba) => {
+    setAbaLancamentoManutencao(aba);
+    if (["seguro", "ipva", "licenciamento", "pedagio"].includes(aba)) {
+      const tipoUpper = aba.toUpperCase();
+      setTipoEncargo(tipoUpper);
+      if (tipoUpper === "IPVA") setSeguradoraOuOrgao("DETRAN / IPVA");
+      else if (tipoUpper === "LICENCIAMENTO") setSeguradoraOuOrgao("DETRAN / CRLV");
+      else if (tipoUpper === "SEGURO") setSeguradoraOuOrgao("Seguradora");
+      else if (tipoUpper === "PEDAGIO") setSeguradoraOuOrgao("Concessionária / Tag");
+    }
+  };
+
   // --- Troca de Óleo, Depreciação, Multas, Bateria, Pneus, Revisão, Encargos ---
   const lancarTrocaOleo = (e) => {
     e.preventDefault();
@@ -1502,62 +1508,243 @@ function AppConteudo() {
   const lancarBateriaVeiculo = (e) => {
     e.preventDefault();
     const alvoEdicaoId = Number(veiculoIdLancamento || veiculoSelecionado?.id || veiculosEmpresa[0]?.id);
+    const valorNum = Number(valorBateria || 0);
+    const marcaLimpa = marcaBateria.trim() || "Bateria";
+    const ampLimpa = amperagemBateria.trim() || "—";
+    const dataRef = dataLancamento || new Date().toISOString().slice(0, 10);
+
     if (bateriaEditandoId !== null) {
-      setFrotaBase((prev) => ({ ...prev, baterias: (prev.baterias || []).map((b) => Number(b.id) === Number(bateriaEditandoId) ? { ...b, veiculoId: alvoEdicaoId, data: dataLancamento, marca: marcaBateria, amperagem: amperagemBateria, valorTotal: Number(valorBateria || 0) } : b) }));
-      setBateriaEditandoId(null); setVeiculoSelecionadoId(alvoEdicaoId);
+      setFrotaBase((prev) => ({
+        ...prev,
+        baterias: (prev.baterias || []).map((b) =>
+          Number(b.id) === Number(bateriaEditandoId)
+            ? { ...b, veiculoId: alvoEdicaoId, data: dataRef, marca: marcaLimpa, amperagem: ampLimpa, valorTotal: valorNum }
+            : b
+        ),
+        manutencoes: prev.manutencoes.map((m) =>
+          Number(m.origemId) === Number(bateriaEditandoId) && m.categoria === "BATERIA"
+            ? { ...m, veiculoId: alvoEdicaoId, data: dataRef, descricao: `${marcaLimpa} ${ampLimpa}`, valorTotal: valorNum }
+            : m
+        ),
+      }));
+      setBateriaEditandoId(null);
+      setVeiculoSelecionadoId(alvoEdicaoId);
+      setValorBateria("");
       return notificar("Bateria atualizada.");
     }
+
     const destinos = idsAlvoLancamento.length > 0 ? idsAlvoLancamento : alvoEdicaoId ? [alvoEdicaoId] : [];
     const baseTime = Date.now();
-    const novos = destinos.map((vId, idx) => ({ id: baseTime + idx, empresaId: empresaEfetivaId, veiculoId: vId, data: dataLancamento, marca: marcaBateria, amperagem: amperagemBateria, valorTotal: Number(valorBateria || 0) }));
-    setFrotaBase((prev) => ({ ...prev, baterias: [...novos, ...(prev.baterias || [])] }));
-    notificar(`Troca de bateria lançada para ${novos.length} veículo(s).`);
+    const novasBaterias = destinos.map((vId, idx) => ({
+      id: baseTime + idx,
+      empresaId: empresaEfetivaId,
+      veiculoId: vId,
+      data: dataRef,
+      marca: marcaLimpa,
+      amperagem: ampLimpa,
+      valorTotal: valorNum,
+    }));
+    const novasManutencoes = novasBaterias.map((b, idx) => ({
+      id: baseTime + 1000 + idx,
+      origemId: b.id,
+      empresaId: empresaEfetivaId,
+      veiculoId: b.veiculoId,
+      data: dataRef,
+      tipo: "BATERIA",
+      categoria: "BATERIA",
+      descricao: `${marcaLimpa} ${ampLimpa}`,
+      valorMaoObra: 0,
+      valorTotal: valorNum,
+    }));
+
+    setFrotaBase((prev) => ({
+      ...prev,
+      baterias: [...novasBaterias, ...(prev.baterias || [])],
+      manutencoes: [...novasManutencoes, ...prev.manutencoes],
+    }));
+    setValorBateria("");
+    notificar(`Troca de bateria lançada para ${novasBaterias.length} veículo(s).`);
   };
 
   const lancarPneuVeiculo = (e) => {
     e.preventDefault();
     const alvoEdicaoId = Number(veiculoIdLancamento || veiculoSelecionado?.id || veiculosEmpresa[0]?.id);
+    const valorNum = Number(valorPneu || 0);
+    const marcaLimpa = marcaPneu.trim() || "Pneu";
+    const medidaLimpa = medidaPneu.trim() || "—";
+    const posLimpa = posicaoPneu.trim() || "Eixo";
+    const dataRef = dataLancamento || new Date().toISOString().slice(0, 10);
+
     if (pneuEditandoId !== null) {
-      setFrotaBase((prev) => ({ ...prev, pneus: (prev.pneus || []).map((p) => Number(p.id) === Number(pneuEditandoId) ? { ...p, veiculoId: alvoEdicaoId, data: dataLancamento, marca: marcaPneu, medida: medidaPneu, posicao: posicaoPneu, valorTotal: Number(valorPneu || 0) } : p) }));
-      setPneuEditandoId(null); setVeiculoSelecionadoId(alvoEdicaoId);
+      setFrotaBase((prev) => ({
+        ...prev,
+        pneus: (prev.pneus || []).map((p) =>
+          Number(p.id) === Number(pneuEditandoId)
+            ? { ...p, veiculoId: alvoEdicaoId, data: dataRef, marca: marcaLimpa, medida: medidaLimpa, posicao: posLimpa, valorTotal: valorNum }
+            : p
+        ),
+        manutencoes: prev.manutencoes.map((m) =>
+          Number(m.origemId) === Number(pneuEditandoId) && m.categoria === "PNEUS"
+            ? { ...m, veiculoId: alvoEdicaoId, data: dataRef, descricao: `${marcaLimpa} ${medidaLimpa} (${posLimpa})`, valorTotal: valorNum }
+            : m
+        ),
+      }));
+      setPneuEditandoId(null);
+      setVeiculoSelecionadoId(alvoEdicaoId);
+      setValorPneu("");
       return notificar("Registro de pneu atualizado.");
     }
+
     const destinos = idsAlvoLancamento.length > 0 ? idsAlvoLancamento : alvoEdicaoId ? [alvoEdicaoId] : [];
     const baseTime = Date.now();
-    const novos = destinos.map((vId, idx) => ({ id: baseTime + idx, empresaId: empresaEfetivaId, veiculoId: vId, data: dataLancamento, marca: marcaPneu, medida: medidaPneu, posicao: posicaoPneu, kmTroca: Number(mapaVeiculos[vId]?.kmAtual || 0), valorTotal: Number(valorPneu || 0) }));
-    setFrotaBase((prev) => ({ ...prev, pneus: [...novos, ...(prev.pneus || [])] }));
-    notificar(`Pneu lançado para ${novos.length} veículo(s).`);
+    const novosPneus = destinos.map((vId, idx) => ({
+      id: baseTime + idx,
+      empresaId: empresaEfetivaId,
+      veiculoId: vId,
+      data: dataRef,
+      marca: marcaLimpa,
+      medida: medidaLimpa,
+      posicao: posLimpa,
+      kmTroca: Number(mapaVeiculos[vId]?.kmAtual || 0),
+      valorTotal: valorNum,
+    }));
+    const novasManutencoes = novosPneus.map((p, idx) => ({
+      id: baseTime + 2000 + idx,
+      origemId: p.id,
+      empresaId: empresaEfetivaId,
+      veiculoId: p.veiculoId,
+      data: dataRef,
+      tipo: "PNEUS",
+      categoria: "PNEUS",
+      descricao: `${marcaLimpa} ${medidaLimpa} (${posLimpa})`,
+      valorMaoObra: 0,
+      valorTotal: valorNum,
+    }));
+
+    setFrotaBase((prev) => ({
+      ...prev,
+      pneus: [...novosPneus, ...(prev.pneus || [])],
+      manutencoes: [...novasManutencoes, ...prev.manutencoes],
+    }));
+    setValorPneu("");
+    notificar(`Pneu lançado para ${novosPneus.length} veículo(s).`);
   };
 
   const lancarRevisaoMaoObra = (e) => {
     e.preventDefault();
-    const maoObra = Number(valorMaoObra || 0); const pecas = Number(valorPecasRevisao || 0);
+    const maoObra = Number(valorMaoObra || 0);
+    const pecas = Number(valorPecasRevisao || 0);
     const alvoEdicaoId = Number(veiculoIdLancamento || veiculoSelecionado?.id || veiculosEmpresa[0]?.id);
+    const descLimpa = descricaoRevisao.trim() || "Revisão programada";
+    const dataRef = dataLancamento || new Date().toISOString().slice(0, 10);
+
     if (revisaoEditandoId !== null) {
-      setFrotaBase((prev) => ({ ...prev, manutencoes: prev.manutencoes.map((m) => Number(m.id) === Number(revisaoEditandoId) ? { ...m, veiculoId: alvoEdicaoId, data: dataLancamento, descricao: `${descricaoRevisao} (Mão de obra: ${formatarMoeda(maoObra, moeda, taxaEur)})`, valorMaoObra: maoObra, valorTotal: maoObra + pecas } : m) }));
-      setRevisaoEditandoId(null); setVeiculoSelecionadoId(alvoEdicaoId);
+      setFrotaBase((prev) => ({
+        ...prev,
+        manutencoes: prev.manutencoes.map((m) =>
+          Number(m.id) === Number(revisaoEditandoId)
+            ? {
+                ...m,
+                veiculoId: alvoEdicaoId,
+                data: dataRef,
+                tipo: "REVISAO_MAO_DE_OBRA",
+                categoria: "REVISAO_MAO_DE_OBRA",
+                descricao: `${descLimpa} (Mão de obra: ${formatarMoeda(maoObra, moeda, taxaEur)})`,
+                valorMaoObra: maoObra,
+                valorTotal: maoObra + pecas,
+              }
+            : m
+        ),
+      }));
+      setRevisaoEditandoId(null);
+      setVeiculoSelecionadoId(alvoEdicaoId);
+      setValorMaoObra("");
+      setValorPecasRevisao("");
       return notificar("Revisão atualizada.");
     }
+
     const destinos = idsAlvoLancamento.length > 0 ? idsAlvoLancamento : alvoEdicaoId ? [alvoEdicaoId] : [];
     const baseTime = Date.now();
-    const novos = destinos.map((vId, idx) => ({ id: baseTime + idx, empresaId: empresaEfetivaId, veiculoId: vId, data: dataLancamento, categoria: "REVISAO_MAO_DE_OBRA", descricao: `${descricaoRevisao} (Mão de obra: ${formatarMoeda(maoObra, moeda, taxaEur)})`, valorMaoObra: maoObra, valorTotal: maoObra + pecas }));
+    const novos = destinos.map((vId, idx) => ({
+      id: baseTime + idx,
+      empresaId: empresaEfetivaId,
+      veiculoId: vId,
+      data: dataRef,
+      tipo: "REVISAO_MAO_DE_OBRA",
+      categoria: "REVISAO_MAO_DE_OBRA",
+      descricao: `${descLimpa} (Mão de obra: ${formatarMoeda(maoObra, moeda, taxaEur)})`,
+      valorMaoObra: maoObra,
+      valorTotal: maoObra + pecas,
+    }));
     setFrotaBase((prev) => ({ ...prev, manutencoes: [...novos, ...prev.manutencoes] }));
+    setValorMaoObra("");
+    setValorPecasRevisao("");
     notificar(`Revisão lançada para ${novos.length} veículo(s).`);
   };
 
   const lancarEncargoVeiculo = (e) => {
     e.preventDefault();
     const alvoEdicaoId = Number(veiculoIdLancamento || veiculoSelecionado?.id || veiculosEmpresa[0]?.id);
+    const tipoEfetivo = ["seguro", "ipva", "licenciamento", "pedagio"].includes(abaLancamentoManutencao)
+      ? abaLancamentoManutencao.toUpperCase()
+      : String(tipoEncargo || "LICENCIAMENTO").toUpperCase();
+    const valorNum = Number(valorEncargo || 0);
+    const provedorLimpo = seguradoraOuOrgao.trim() || tipoEfetivo;
+    const vencLimpo = vencimentoEncargo || "";
+    const dataRef = dataLancamento || new Date().toISOString().slice(0, 10);
+
     if (encargoEditandoId !== null) {
-      setFrotaBase((prev) => ({ ...prev, encargosVeiculo: (prev.encargosVeiculo || []).map((enc) => Number(enc.id) === Number(encargoEditandoId) ? { ...enc, veiculoId: alvoEdicaoId, data: dataLancamento, tipo: tipoEncargo, provedor: seguradoraOuOrgao, vencimento: vencimentoEncargo, valorTotal: Number(valorEncargo || 0) } : enc) }));
-      setEncargoEditandoId(null); setVeiculoSelecionadoId(alvoEdicaoId);
+      setFrotaBase((prev) => ({
+        ...prev,
+        encargosVeiculo: (prev.encargosVeiculo || []).map((enc) =>
+          Number(enc.id) === Number(encargoEditandoId)
+            ? { ...enc, veiculoId: alvoEdicaoId, data: dataRef, tipo: tipoEfetivo, provedor: provedorLimpo, vencimento: vencLimpo, valorTotal: valorNum }
+            : enc
+        ),
+        manutencoes: prev.manutencoes.map((m) =>
+          Number(m.origemId) === Number(encargoEditandoId) && m.categoria === tipoEfetivo
+            ? { ...m, veiculoId: alvoEdicaoId, data: dataRef, tipo: tipoEfetivo, descricao: `${provedorLimpo}${vencLimpo ? ` (Venc.: ${vencLimpo})` : ""}`, valorTotal: valorNum }
+            : m
+        ),
+      }));
+      setEncargoEditandoId(null);
+      setVeiculoSelecionadoId(alvoEdicaoId);
+      setValorEncargo("");
       return notificar("Encargo atualizado.");
     }
+
     const destinos = idsAlvoLancamento.length > 0 ? idsAlvoLancamento : alvoEdicaoId ? [alvoEdicaoId] : [];
     const baseTime = Date.now();
-    const novos = destinos.map((vId, idx) => ({ id: baseTime + idx, empresaId: empresaEfetivaId, veiculoId: vId, data: dataLancamento, tipo: tipoEncargo, provedor: seguradoraOuOrgao, vencimento: vencimentoEncargo, valorTotal: Number(valorEncargo || 0) }));
-    setFrotaBase((prev) => ({ ...prev, encargosVeiculo: [...novos, ...(prev.encargosVeiculo || [])] }));
-    notificar(`${tipoEncargo} lançado para ${novos.length} veículo(s).`);
+    const novosEncargos = destinos.map((vId, idx) => ({
+      id: baseTime + idx,
+      empresaId: empresaEfetivaId,
+      veiculoId: vId,
+      data: dataRef,
+      tipo: tipoEfetivo,
+      provedor: provedorLimpo,
+      vencimento: vencLimpo,
+      valorTotal: valorNum,
+    }));
+    const novasManutencoes = novosEncargos.map((enc, idx) => ({
+      id: baseTime + 3000 + idx,
+      origemId: enc.id,
+      empresaId: empresaEfetivaId,
+      veiculoId: enc.veiculoId,
+      data: dataRef,
+      tipo: tipoEfetivo,
+      categoria: tipoEfetivo,
+      descricao: `${provedorLimpo}${vencLimpo ? ` (Venc.: ${vencLimpo})` : ""}`,
+      valorMaoObra: 0,
+      valorTotal: valorNum,
+    }));
+
+    setFrotaBase((prev) => ({
+      ...prev,
+      encargosVeiculo: [...novosEncargos, ...(prev.encargosVeiculo || [])],
+      manutencoes: [...novasManutencoes, ...prev.manutencoes],
+    }));
+    setValorEncargo("");
+    notificar(`${tipoEfetivo} lançado para ${novosEncargos.length} veículo(s).`);
   };
 
   const lancarDepreciacaoVeiculo = (e) => {
@@ -1865,12 +2052,48 @@ function AppConteudo() {
         </div>
       )}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
-        {["revisao", "bateria", "pneus", "seguro", "ipva", "licenciamento", "pedagio"].map((aba) => <button key={aba} type="button" className={abaLancamentoManutencao === aba ? "btn-primary" : "btn-secondary"} onClick={() => setAbaLancamentoManutencao(aba)}>{aba.toUpperCase()}</button>)}
+        {["revisao", "bateria", "pneus", "seguro", "ipva", "licenciamento", "pedagio"].map((aba) => (
+          <button key={aba} type="button" className={abaLancamentoManutencao === aba ? "btn-primary" : "btn-secondary"} onClick={() => selecionarAbaManutencao(aba)}>
+            {aba.toUpperCase()}
+          </button>
+        ))}
       </div>
-      {abaLancamentoManutencao === "revisao" && <form onSubmit={lancarRevisaoMaoObra} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 10 }}>{renderSeletorVeiculoLancamento()}<input value={descricaoRevisao} onChange={(e) => setDescricaoRevisao(e.target.value)} /><input type="number" value={valorMaoObra} onChange={(e) => setValorMaoObra(e.target.value)} /><input type="number" value={valorPecasRevisao} onChange={(e) => setValorPecasRevisao(e.target.value)} /><button type="submit" className="btn-primary">Salvar</button></form>}
-      {abaLancamentoManutencao === "bateria" && <form onSubmit={lancarBateriaVeiculo} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 10 }}>{renderSeletorVeiculoLancamento()}<input value={marcaBateria} onChange={(e) => setMarcaBateria(e.target.value)} /><input value={amperagemBateria} onChange={(e) => setAmperagemBateria(e.target.value)} /><input type="number" value={valorBateria} onChange={(e) => setValorBateria(e.target.value)} /><button type="submit" className="btn-primary">Salvar</button></form>}
-      {abaLancamentoManutencao === "pneus" && <form onSubmit={lancarPneuVeiculo} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 10 }}>{renderSeletorVeiculoLancamento()}<input value={marcaPneu} onChange={(e) => setMarcaPneu(e.target.value)} /><input value={medidaPneu} onChange={(e) => setMedidaPneu(e.target.value)} /><input type="number" value={valorPneu} onChange={(e) => setValorPneu(e.target.value)} /><button type="submit" className="btn-primary">Salvar</button></form>}
-      {["seguro", "ipva", "licenciamento", "pedagio"].includes(abaLancamentoManutencao) && <form onSubmit={lancarEncargoVeiculo} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 10 }}>{renderSeletorVeiculoLancamento()}<input value={seguradoraOuOrgao} onChange={(e) => setSeguradoraOuOrgao(e.target.value)} /><input type="date" value={vencimentoEncargo} onChange={(e) => setVencimentoEncargo(e.target.value)} /><input type="number" value={valorEncargo} onChange={(e) => setValorEncargo(e.target.value)} /><button type="submit" className="btn-primary">Salvar</button></form>}
+      {abaLancamentoManutencao === "revisao" && (
+        <form onSubmit={lancarRevisaoMaoObra} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 10 }}>
+          {renderSeletorVeiculoLancamento()}
+          <input value={descricaoRevisao} onChange={(e) => setDescricaoRevisao(e.target.value)} placeholder="Descrição da revisão" />
+          <input type="number" step="0.01" value={valorMaoObra} onChange={(e) => setValorMaoObra(e.target.value)} placeholder="Mão de obra" />
+          <input type="number" step="0.01" value={valorPecasRevisao} onChange={(e) => setValorPecasRevisao(e.target.value)} placeholder="Peças" />
+          <button type="submit" className="btn-primary">Salvar</button>
+        </form>
+      )}
+      {abaLancamentoManutencao === "bateria" && (
+        <form onSubmit={lancarBateriaVeiculo} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 10 }}>
+          {renderSeletorVeiculoLancamento()}
+          <input value={marcaBateria} onChange={(e) => setMarcaBateria(e.target.value)} placeholder="Marca" />
+          <input value={amperagemBateria} onChange={(e) => setAmperagemBateria(e.target.value)} placeholder="Amperagem" />
+          <input type="number" step="0.01" value={valorBateria} onChange={(e) => setValorBateria(e.target.value)} placeholder="Valor" />
+          <button type="submit" className="btn-primary">Salvar</button>
+        </form>
+      )}
+      {abaLancamentoManutencao === "pneus" && (
+        <form onSubmit={lancarPneuVeiculo} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 10 }}>
+          {renderSeletorVeiculoLancamento()}
+          <input value={marcaPneu} onChange={(e) => setMarcaPneu(e.target.value)} placeholder="Marca" />
+          <input value={medidaPneu} onChange={(e) => setMedidaPneu(e.target.value)} placeholder="Medida" />
+          <input type="number" step="0.01" value={valorPneu} onChange={(e) => setValorPneu(e.target.value)} placeholder="Valor" />
+          <button type="submit" className="btn-primary">Salvar</button>
+        </form>
+      )}
+      {["seguro", "ipva", "licenciamento", "pedagio"].includes(abaLancamentoManutencao) && (
+        <form onSubmit={lancarEncargoVeiculo} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 10 }}>
+          {renderSeletorVeiculoLancamento()}
+          <input value={seguradoraOuOrgao} onChange={(e) => setSeguradoraOuOrgao(e.target.value)} placeholder="Órgão / Seguradora" />
+          <input type="date" value={vencimentoEncargo} onChange={(e) => setVencimentoEncargo(e.target.value)} />
+          <input type="number" step="0.01" value={valorEncargo} onChange={(e) => setValorEncargo(e.target.value)} placeholder="Valor" />
+          <button type="submit" className="btn-primary">Salvar</button>
+        </form>
+      )}
     </section>
   );
 
