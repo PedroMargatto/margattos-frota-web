@@ -2177,11 +2177,10 @@ function AppConteudo() {
                 <p>Controle veículos, abastecimentos, troca de óleo, manutenções preventivas, pneus e relatórios gerenciais R01–R18 em uma única plataforma empresarial.</p>
                 <div className="hero-buttons">
                   <button type="button" className="btn-primary" onClick={() => document.getElementById("demonstracao-bi")?.scrollIntoView({ behavior: "smooth" })}>Ver Demonstração</button>
-                  <button type="button" className="btn-secondary" onClick={() => solicitarAcessoSistema("veiculos", "relatorios")}>Catálogo R01–R18</button>
                 </div>
               </div>
               <div className="hero-visual">
-                <img src="https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?auto=format&fit=crop&w=900&q=80" alt="Frota de veículos comerciais" />
+                <img src="/oficina-hero.jpg" alt="Oficina e frota empresarial" />
               </div>
             </section>
 
@@ -2196,14 +2195,14 @@ function AppConteudo() {
                 </div>
                 <div className="dash-main">
                   <div className="dash-card">
-                    <div className="dash-card-header"><h4>{demoAtual.titulo}</h4><button type="button" className="btn-secondary" onClick={() => solicitarAcessoSistema("veiculos", abaDemo === "relatorios" ? "relatorios" : "operacao")}>Abrir no Painel</button></div>
+                    <div className="dash-card-header"><h4>{demoAtual.titulo}</h4></div>
                     <p className="muted">{demoAtual.descricao}</p>
                     <div className="dash-demo-chips">{demoAtual.destaques.map((item) => <div key={item.titulo} className="dash-demo-chip"><strong>{item.titulo}</strong><span>{item.detalhe}</span></div>)}</div>
                   </div>
                 </div>
               </div>
             </section>
-            <SimuladorHomeFrota onSolicitarAcesso={() => solicitarAcessoSistema("veiculos", "operacao")} />
+            <SimuladorHomeFrota />
           </main>
         )}
         <RodaPe onSolicitarAcesso={(modulo, perfil) => solicitarAcessoSistema(modulo, perfil)} />

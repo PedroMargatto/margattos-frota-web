@@ -39,6 +39,7 @@ const SEGMENTOS = [
   },
 ];
 
+// eslint-disable-next-line no-unused-vars
 export default function SimuladorHomeFrota({ onSolicitarAcesso }) {
   const [segmentoAtivo, setSegmentoAtivo] = useState(SEGMENTOS[0]);
   const [kmRota, setKmRota] = useState(SEGMENTOS[0].kmPadrao);
@@ -78,11 +79,6 @@ export default function SimuladorHomeFrota({ onSolicitarAcesso }) {
             {segmentoAtivo.destaque}
           </p>
         </div>
-        {typeof onSolicitarAcesso === "function" && (
-          <button type="button" className="btn-outline-sm" onClick={onSolicitarAcesso}>
-            Entrar no sistema
-          </button>
-        )}
       </div>
 
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 16 }}>
