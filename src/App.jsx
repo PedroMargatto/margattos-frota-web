@@ -8,6 +8,7 @@ import PaginaIntegridade from "./components/PaginaIntegridade";
 import PaginaProdutosServicos from "./components/PaginaProdutosServicos";
 import SimuladorHomeFrota from "./components/SimuladorHomeFrota";
 import ModuloPneusGestao from "./components/ModuloPneusGestao";
+import ModuloManutencaoOleo from "./components/ModuloManutencaoOleo";
 import RodaPe from "./components/RodaPe";
 import ModalVeiculoCompleto from "./components/ModalVeiculoCompleto";
 import ModalAbastecimentoCompleto from "./components/ModalAbastecimentoCompleto";
@@ -134,7 +135,7 @@ const MENU_LATERAL = [
   { id: "devolucao", label: "Devolução / Vistoria", relatorio: "R08", resumo: "KM de saída/retorno, cancelamento, ocorrências e checklist." },
   { id: "combustivel", label: "Abastecimento", relatorio: "R15", resumo: "Módulo próprio de abastecimento, litros e gastos por veículo." },
   { id: "troca-oleo", label: "Troca de Óleo", relatorio: "R09", resumo: "Controle de óleo com alerta de vencimento por data e por KM rodado." },
-  { id: "manutencao", label: "Manutenção", relatorio: "R10", resumo: "Bateria, pneus, revisão com mão de obra, seguro, IPVA, licenciamento e pedágio." },
+  { id: "manutencao", label: "Manutenção & Óleo", relatorio: "R10", resumo: "Troca de óleo, filtros, preventiva, corretiva, OS e plano por veículo." },
   { id: "despesas", label: "Despesas", relatorio: "R10", resumo: "Consolidado de despesas totais e por veículo." },
   { id: "pneus", label: "Gestão de Pneus", relatorio: "R09", resumo: "Vida útil, posições, rodízio, recapagem e CPK integrados aos custos." },
   { id: "depreciacao", label: "Depreciação", relatorio: "R12", resumo: "Cálculo, edição, exclusão e histórico de depreciação da frota." },
@@ -244,6 +245,10 @@ function normalizarBaseFrota(payload) {
     motoristas: Array.isArray(raiz.motoristas) && raiz.motoristas.length > 0 ? raiz.motoristas : MOTORISTAS_INICIAIS,
     solicitacoesViagem: Array.isArray(raiz.solicitacoesViagem) ? raiz.solicitacoesViagem : FROTA_FALLBACK.solicitacoesViagem,
   };
+}
+
+function hojeIso() {
+  return new Date().toISOString().slice(0, 10);
 }
 
 function somarDiasIso(dataIso, dias) {
@@ -381,7 +386,7 @@ function AppConteudo() {
   const [solMotoristaId, setSolMotoristaId] = useState(1);
   const [solVeiculoId, setSolVeiculoId] = useState(1);
   const [solDestino, setSolDestino] = useState("");
-  const [solDataSaida, setSolDataSaida] = useState("2026-12-26");
+  const [solDataSaida, setSolDataSaida] = useState(() => hojeIso());
   const [solKmSaida, setSolKmSaida] = useState("99430");
 
   const [solicitacaoDevolucaoId, setSolicitacaoDevolucaoId] = useState(101);
@@ -396,11 +401,11 @@ function AppConteudo() {
 
   const [veiculoParaBaixa, setVeiculoParaBaixa] = useState(null);
   const [motivoBaixa, setMotivoBaixa] = useState("VENDA");
-  const [dataBaixa, setDataBaixa] = useState("2026-12-26");
+  const [dataBaixa, setDataBaixa] = useState(() => hojeIso());
   const [observacaoBaixa, setObservacaoBaixa] = useState("");
 
   const [oleoEditandoId, setOleoEditandoId] = useState(null);
-  const [dataOleo, setDataOleo] = useState("2026-12-26");
+  const [dataOleo, setDataOleo] = useState(() => hojeIso());
   const [kmOleo, setKmOleo] = useState("");
   const [intervaloDiasOleo, setIntervaloDiasOleo] = useState("180");
   const [intervaloKmOleo, setIntervaloKmOleo] = useState("15000");
@@ -411,7 +416,7 @@ function AppConteudo() {
   const [buscaVeiculoManutencao, setBuscaVeiculoManutencao] = useState("");
   const [veiculosMarcadosIds, setVeiculosMarcadosIds] = useState([1]);
   const [abaLancamentoManutencao, setAbaLancamentoManutencao] = useState("revisao");
-  const [dataLancamento, setDataLancamento] = useState("2026-12-26");
+  const [dataLancamento, setDataLancamento] = useState(() => hojeIso());
 
   const [bateriaEditandoId, setBateriaEditandoId] = useState(null);
   const [marcaBateria, setMarcaBateria] = useState("Moura");
@@ -442,7 +447,7 @@ function AppConteudo() {
   const [anosDecorridosDep, setAnosDecorridosDep] = useState("1");
 
   const [multaEditandoId, setMultaEditandoId] = useState(null);
-  const [dataMulta, setDataMulta] = useState("2026-12-26");
+  const [dataMulta, setDataMulta] = useState(() => hojeIso());
   const [autoMulta, setAutoMulta] = useState("");
   const [descricaoMulta, setDescricaoMulta] = useState("Excesso de velocidade");
   const [pontosMulta, setPontosMulta] = useState("5");
@@ -1293,13 +1298,13 @@ function AppConteudo() {
     const vId = veiculoInicialId || (veiculoSelecionado ? veiculoSelecionado.id : veiculosEmpresa[0]?.id || 1);
     const v = mapaVeiculos[Number(vId)];
     setSolicitacaoEditandoId(null); setSolMotoristaId(motoristasEmpresa[0]?.id || 1); setSolVeiculoId(vId);
-    setSolDestino(""); setSolDataSaida("2026-12-26"); setSolKmSaida(String(v?.kmAtual ?? 0));
+    setSolDestino(""); setSolDataSaida(hojeIso()); setSolKmSaida(String(v?.kmAtual ?? 0));
     setModalSolicitacaoAberto(true);
   };
 
   const abrirEditarSolicitacao = (s) => {
     setSolicitacaoEditandoId(s.id); setSolMotoristaId(Number(s.motoristaId || 1)); setSolVeiculoId(Number(s.veiculoId || 1));
-    setSolDestino(s.destino || ""); setSolDataSaida(s.dataSaida || "2026-12-26"); setSolKmSaida(String(s.kmSaida ?? 0));
+    setSolDestino(s.destino || ""); setSolDataSaida(s.dataSaida || hojeIso()); setSolKmSaida(String(s.kmSaida ?? 0));
     setModalSolicitacaoAberto(true);
   };
 
@@ -1390,7 +1395,7 @@ function AppConteudo() {
 
   const abrirModalBaixaVeiculo = (veiculo) => {
     if (!veiculo) return;
-    setVeiculoParaBaixa(veiculo); setMotivoBaixa("VENDA"); setDataBaixa("2026-12-26"); setObservacaoBaixa("");
+    setVeiculoParaBaixa(veiculo); setMotivoBaixa("VENDA"); setDataBaixa(hojeIso()); setObservacaoBaixa("");
   };
 
   const confirmarBaixaVeiculo = (e) => {
@@ -1493,7 +1498,7 @@ function AppConteudo() {
   };
 
   const editarTrocaOleo = (t) => {
-    setOleoEditandoId(t.id); prepararVeiculoEdicao(t); setDataOleo(t.dataTroca || "2026-12-26"); setKmOleo(String(t.kmTroca ?? 0));
+    setOleoEditandoId(t.id); prepararVeiculoEdicao(t); setDataOleo(t.dataTroca || hojeIso()); setKmOleo(String(t.kmTroca ?? 0));
     setIntervaloDiasOleo(String(t.intervaloDias ?? 180)); setIntervaloKmOleo(String(t.intervaloKm ?? 15000)); setTipoOleo(t.oleo || "15W40"); setValorOleo(String(t.valorTotal ?? 0));
   };
 
@@ -1786,7 +1791,7 @@ function AppConteudo() {
     notificar("Multa lançada.");
   };
 
-  const editarMulta = (m) => { setMultaEditandoId(m.id); prepararVeiculoEdicao(m); setDataMulta(m.data || "2026-12-26"); setAutoMulta(m.auto || ""); setDescricaoMulta(m.descricao || ""); setPontosMulta(String(m.pontos ?? 0)); setValorMulta(String(m.valorTotal ?? 0)); };
+  const editarMulta = (m) => { setMultaEditandoId(m.id); prepararVeiculoEdicao(m); setDataMulta(m.data || hojeIso()); setAutoMulta(m.auto || ""); setDescricaoMulta(m.descricao || ""); setPontosMulta(String(m.pontos ?? 0)); setValorMulta(String(m.valorTotal ?? 0)); };
   const excluirMulta = (m) => solicitarConfirmacaoExclusao({ titulo: "Confirmar exclusão de multa", descricao: `Deseja excluir a multa ${m.auto} de ${nomeDoVeiculo(m.veiculoId)}?`, aoConfirmar: () => setFrotaBase((prev) => ({ ...prev, multas: (prev.multas || []).filter((item) => Number(item.id) !== Number(m.id)) })) });
 
   const renderBarraFiltroVeiculos = () => (
@@ -2120,6 +2125,7 @@ function AppConteudo() {
               pneus: [
                 {
                   id: idCompra,
+                  origemId: idCompra,
                   empresaId: empresaEfetivaId,
                   veiculoId: vId,
                   data,
@@ -2138,10 +2144,64 @@ function AppConteudo() {
       );
     }
     if (moduloAtivo === "combustivel") return renderPainelAbastecimento();
-    if (moduloAtivo === "troca-oleo") return renderPainelTrocaOleo();
+    if (moduloAtivo === "manutencao" || moduloAtivo === "troca-oleo") {
+      return (
+        <ModuloManutencaoOleo
+          veiculos={veiculosEmpresa}
+          trocasOleo={(frotaBase.trocasOleo || []).filter((t) => aliasesEmpresaAtual.has(String(t.empresaId)))}
+          manutencoes={frotaBase.manutencoes.filter((m) => aliasesEmpresaAtual.has(String(m.empresaId)))}
+          empresaId={empresaEfetivaId}
+          moeda={moeda}
+          taxaEur={taxaEur}
+          onNotificar={notificar}
+          onRegistrarTrocaOleo={(reg) => {
+            const id = Date.now();
+            setFrotaBase((prev) => ({
+              ...prev,
+              trocasOleo: [{ id, empresaId: empresaEfetivaId, ...reg }, ...(prev.trocasOleo || [])],
+              manutencoes: [
+                {
+                  id: id + 1,
+                  origemId: id,
+                  empresaId: empresaEfetivaId,
+                  veiculoId: reg.veiculoId,
+                  data: reg.dataTroca,
+                  tipo: "TROCA_OLEO",
+                  categoria: "TROCA_OLEO",
+                  descricao: `Troca de óleo ${reg.oleo}${reg.filtro ? ` + ${reg.filtro}` : ""}`,
+                  valorMaoObra: Number(reg.valorMaoObra || 0),
+                  valorTotal: Number(reg.valorTotal || 0),
+                },
+                ...prev.manutencoes,
+              ],
+            }));
+          }}
+          onRegistrarCustoManutencao={(reg) => {
+            const id = Date.now();
+            setFrotaBase((prev) => ({
+              ...prev,
+              manutencoes: [
+                {
+                  id,
+                  origemId: id,
+                  empresaId: empresaEfetivaId,
+                  veiculoId: reg.veiculoId,
+                  data: reg.data,
+                  tipo: reg.categoria,
+                  categoria: reg.categoria,
+                  descricao: reg.descricao,
+                  valorMaoObra: Number(reg.valorMaoObra || 0),
+                  valorTotal: Number(reg.valorTotal || 0),
+                },
+                ...prev.manutencoes,
+              ],
+            }));
+          }}
+        />
+      );
+    }
     if (moduloAtivo === "motoristas" || moduloAtivo === "solicitacoes") return renderPainelMotoristasESolicitacoes();
     if (moduloAtivo === "devolucao") return renderPainelDevolucaoEVistoria();
-    if (moduloAtivo === "manutencao") return renderPainelManutencaoCompleto();
     if (moduloAtivo === "despesas") return renderPainelDespesas();
     if (moduloAtivo === "depreciacao") return renderPainelDepreciacao();
     if (moduloAtivo === "multas") return renderPainelMultas();
