@@ -2146,58 +2146,61 @@ function AppConteudo() {
     if (moduloAtivo === "combustivel") return renderPainelAbastecimento();
     if (moduloAtivo === "manutencao" || moduloAtivo === "troca-oleo") {
       return (
-        <ModuloManutencaoOleo
-          veiculos={veiculosEmpresa}
-          trocasOleo={(frotaBase.trocasOleo || []).filter((t) => aliasesEmpresaAtual.has(String(t.empresaId)))}
-          manutencoes={frotaBase.manutencoes.filter((m) => aliasesEmpresaAtual.has(String(m.empresaId)))}
-          empresaId={empresaEfetivaId}
-          moeda={moeda}
-          taxaEur={taxaEur}
-          onNotificar={notificar}
-          onRegistrarTrocaOleo={(reg) => {
-            const id = Date.now();
-            setFrotaBase((prev) => ({
-              ...prev,
-              trocasOleo: [{ id, empresaId: empresaEfetivaId, ...reg }, ...(prev.trocasOleo || [])],
-              manutencoes: [
-                {
-                  id: id + 1,
-                  origemId: id,
-                  empresaId: empresaEfetivaId,
-                  veiculoId: reg.veiculoId,
-                  data: reg.dataTroca,
-                  tipo: "TROCA_OLEO",
-                  categoria: "TROCA_OLEO",
-                  descricao: `Troca de óleo ${reg.oleo}${reg.filtro ? ` + ${reg.filtro}` : ""}`,
-                  valorMaoObra: Number(reg.valorMaoObra || 0),
-                  valorTotal: Number(reg.valorTotal || 0),
-                },
-                ...prev.manutencoes,
-              ],
-            }));
-          }}
-          onRegistrarCustoManutencao={(reg) => {
-            const id = Date.now();
-            setFrotaBase((prev) => ({
-              ...prev,
-              manutencoes: [
-                {
-                  id,
-                  origemId: id,
-                  empresaId: empresaEfetivaId,
-                  veiculoId: reg.veiculoId,
-                  data: reg.data,
-                  tipo: reg.categoria,
-                  categoria: reg.categoria,
-                  descricao: reg.descricao,
-                  valorMaoObra: Number(reg.valorMaoObra || 0),
-                  valorTotal: Number(reg.valorTotal || 0),
-                },
-                ...prev.manutencoes,
-              ],
-            }));
-          }}
-        />
+        <>
+          <ModuloManutencaoOleo
+            veiculos={veiculosEmpresa}
+            trocasOleo={(frotaBase.trocasOleo || []).filter((t) => aliasesEmpresaAtual.has(String(t.empresaId)))}
+            manutencoes={frotaBase.manutencoes.filter((m) => aliasesEmpresaAtual.has(String(m.empresaId)))}
+            empresaId={empresaEfetivaId}
+            moeda={moeda}
+            taxaEur={taxaEur}
+            onNotificar={notificar}
+            onRegistrarTrocaOleo={(reg) => {
+              const id = Date.now();
+              setFrotaBase((prev) => ({
+                ...prev,
+                trocasOleo: [{ id, empresaId: empresaEfetivaId, ...reg }, ...(prev.trocasOleo || [])],
+                manutencoes: [
+                  {
+                    id: id + 1,
+                    origemId: id,
+                    empresaId: empresaEfetivaId,
+                    veiculoId: reg.veiculoId,
+                    data: reg.dataTroca,
+                    tipo: "TROCA_OLEO",
+                    categoria: "TROCA_OLEO",
+                    descricao: `Troca de óleo ${reg.oleo}${reg.filtro ? ` + ${reg.filtro}` : ""}`,
+                    valorMaoObra: Number(reg.valorMaoObra || 0),
+                    valorTotal: Number(reg.valorTotal || 0),
+                  },
+                  ...prev.manutencoes,
+                ],
+              }));
+            }}
+            onRegistrarCustoManutencao={(reg) => {
+              const id = Date.now();
+              setFrotaBase((prev) => ({
+                ...prev,
+                manutencoes: [
+                  {
+                    id,
+                    origemId: id,
+                    empresaId: empresaEfetivaId,
+                    veiculoId: reg.veiculoId,
+                    data: reg.data,
+                    tipo: reg.categoria,
+                    categoria: reg.categoria,
+                    descricao: reg.descricao,
+                    valorMaoObra: Number(reg.valorMaoObra || 0),
+                    valorTotal: Number(reg.valorTotal || 0),
+                  },
+                  ...prev.manutencoes,
+                ],
+              }));
+            }}
+          />
+          {renderPainelManutencaoCompleto()}
+        </>
       );
     }
     if (moduloAtivo === "motoristas" || moduloAtivo === "solicitacoes") return renderPainelMotoristasESolicitacoes();
