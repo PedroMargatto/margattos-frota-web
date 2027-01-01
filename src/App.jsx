@@ -14,6 +14,10 @@ import ModalVeiculoCompleto from "./components/ModalVeiculoCompleto";
 import ModalAbastecimentoCompleto from "./components/ModalAbastecimentoCompleto";
 import ModalMotoristaCompleto from "./components/ModalMotoristaCompleto";
 import ModalManutencaoCompleto from "./components/ModalManutencaoCompleto";
+import ModuloSinistros from "./modules/ModuloSinistros";
+import ModuloEstoque from "./modules/ModuloEstoque";
+import ModuloFornecedores from "./modules/ModuloFornecedores";
+import ModuloViagens from "./modules/ModuloViagens";
 import "./styles/BotonRef.css";
 import { PAPEIS, PLANOS_EMPRESA } from "./auth/permissoes";
 import {
