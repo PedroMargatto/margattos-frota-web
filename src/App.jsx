@@ -148,6 +148,10 @@ const MENU_LATERAL = [
   { id: "multas", label: "Multas", relatorio: "R11", resumo: "Infrações por veículo, edição, exclusão e rateio." },
   { id: "calendario", label: "Calendário", relatorio: "R09", resumo: "Agenda de revisões, vencimentos de óleo, encargos e vistorias." },
   { id: "disponibilidade", label: "Disponibilidade", relatorio: "R02", resumo: "Veículos ativos, em rota ou em manutenção." },
+  { id: "viagens", label: "Viagens", relatorio: "R02", resumo: "Saída, retorno, KM percorrido e média km/l." },
+  { id: "sinistros", label: "Sinistros", relatorio: "R10", resumo: "Ocorrências, seguradora e custos vinculados." },
+  { id: "estoque", label: "Estoque", relatorio: "R09", resumo: "Óleos, filtros, peças, entradas/saídas e mínimo." },
+  { id: "fornecedores", label: "Fornecedores", relatorio: "R06", resumo: "Oficinas, postos, contratos e avaliação." },
 ];
 
 const FROTA_FALLBACK = {
@@ -263,11 +267,11 @@ function somarDiasIso(dataIso, dias) {
 }
 
 function avaliarAlertaOleo(troca, kmAtualVeiculo) {
-  const hojeIso = new Date().toISOString().slice(0, 10);
-  const dataVenc = somarDiasIso(troca.dataTroca || hojeIso, troca.intervaloDias || 180);
+  const hojeStr = new Date().toISOString().slice(0, 10);
+  const dataVenc = somarDiasIso(troca.dataTroca || hojeStr, troca.intervaloDias || 180);
   const kmVenc = Number(troca.kmTroca || 0) + Number(troca.intervaloKm || 15000);
   const kmAtual = Number(kmAtualVeiculo || 0);
-  const diasRestantes = Math.ceil((new Date(`${dataVenc}T12:00:00`) - new Date(`${hojeIso}T12:00:00`)) / 86400000);
+  const diasRestantes = Math.ceil((new Date(`${dataVenc}T12:00:00`) - new Date(`${hojeStr}T12:00:00`)) / 86400000);
   const kmRestantes = kmVenc - kmAtual;
 
   const vencidoPorData = diasRestantes < 0;
@@ -420,7 +424,7 @@ function AppConteudo() {
   const [buscaVeiculoManutencao, setBuscaVeiculoManutencao] = useState("");
   const [veiculosMarcadosIds, setVeiculosMarcadosIds] = useState([1]);
   const [abaLancamentoManutencao, setAbaLancamentoManutencao] = useState("revisao");
-  const [dataLancamento, setDataLancamento] = useState(() => hojeIso());
+  const [dataLancamento] = useState(() => hojeIso());
 
   const [bateriaEditandoId, setBateriaEditandoId] = useState(null);
   const [marcaBateria, setMarcaBateria] = useState("Moura");
@@ -680,6 +684,58 @@ function AppConteudo() {
     if (validos.length > 0) return validos;
     return veiculoSelecionado ? [Number(veiculoSelecionado.id)] : [];
   }, [veiculosMarcadosIds, mapaVeiculos, veiculoSelecionado]);
+
+  const registrarDespesaModulo = ({
+    veiculoId,
+    data,
+    categoria = "MANUTENCAO",
+    descricao = "Lançamento operacional",
+    valorMaoObra = 0,
+    valorTotal = 0,
+    origemModulo = "MODULO",
+    origemId = null,
+  }) => {
+    const valorNum = Number(valorTotal || 0);
+    if (valorNum <= 0) return null;
+    const vId = Number(veiculoId || veiculoSelecionado?.id || veiculosEmpresa[0]?.id || 1);
+    const idNovo = Date.now() + Math.floor(Math.random() * 999);
+    const registro = {
+      id: idNovo,
+      origemId: origemId ?? idNovo,
+      origemModulo,
+      empresaId: empresaEfetivaId,
+      veiculoId: vId,
+      data: data || hojeIso(),
+      tipo: categoria,
+      categoria,
+      descricao,
+      valorMaoObra: Number(valorMaoObra || 0),
+      valorTotal: valorNum,
+    };
+    setFrotaBase((prev) => ({
+      ...prev,
+      manutencoes: [registro, ...(prev.manutencoes || [])],
+    }));
+    return idNovo;
+  };
+
+  const atualizarOdometroModulo = (veiculoId, novoKm, novoStatus) => {
+    const vId = Number(veiculoId);
+    const kmNum = Number(novoKm);
+    if (!vId || Number.isNaN(kmNum)) return;
+    setFrotaBase((prev) => ({
+      ...prev,
+      veiculos: (prev.veiculos || []).map((v) =>
+        Number(v.id) === vId
+          ? {
+              ...v,
+              kmAtual: Math.max(Number(v.kmAtual || 0), kmNum),
+              ...(novoStatus ? { status: novoStatus } : {}),
+            }
+          : v
+      ),
+    }));
+  };
 
   const prepararVeiculoEdicao = (item) => {
     const id = Number(item?.veiculoId || veiculoSelecionado?.id || veiculosEmpresa[0]?.id || 1);
@@ -2111,6 +2167,55 @@ function AppConteudo() {
   const renderConteudoModulo = () => {
     if (moduloAtivo === "bi" && podeRelatorios) {
       return <DashboardBIInterativo dadosFrota={frotaBase} empresaId={empresaAtual.id} empresaNome={empresaAtual.nome} moeda={moeda} taxaEur={taxaEur} veiculoSelecionadoId={veiculoSelecionadoId} onSelecionarVeiculo={setVeiculoSelecionadoId} onVoltarOperacao={() => setModuloAtivo("veiculos")} />;
+    }
+    if (moduloAtivo === "viagens") {
+      return (
+        <ModuloViagens
+          veiculos={veiculosEmpresa}
+          motoristas={motoristasEmpresa}
+          empresaId={empresaEfetivaId}
+          moeda={moeda}
+          taxaEur={taxaEur}
+          onNotificar={notificar}
+          onAtualizarOdometro={atualizarOdometroModulo}
+          onRegistrarDespesa={registrarDespesaModulo}
+        />
+      );
+    }
+    if (moduloAtivo === "sinistros") {
+      return (
+        <ModuloSinistros
+          veiculos={veiculosEmpresa}
+          motoristas={motoristasEmpresa}
+          empresaId={empresaEfetivaId}
+          moeda={moeda}
+          taxaEur={taxaEur}
+          onNotificar={notificar}
+          onRegistrarDespesa={registrarDespesaModulo}
+        />
+      );
+    }
+    if (moduloAtivo === "estoque") {
+      return (
+        <ModuloEstoque
+          veiculos={veiculosEmpresa}
+          empresaId={empresaEfetivaId}
+          moeda={moeda}
+          taxaEur={taxaEur}
+          onNotificar={notificar}
+          onRegistrarDespesa={registrarDespesaModulo}
+        />
+      );
+    }
+    if (moduloAtivo === "fornecedores") {
+      return (
+        <ModuloFornecedores
+          empresaId={empresaEfetivaId}
+          moeda={moeda}
+          taxaEur={taxaEur}
+          onNotificar={notificar}
+        />
+      );
     }
     if (moduloAtivo === "pneus") {
       return (
