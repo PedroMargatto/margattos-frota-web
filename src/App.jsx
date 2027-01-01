@@ -7,6 +7,7 @@ import { SessaoProvider, useSessao } from "./auth/SessaoContext";
 import PaginaIntegridade from "./components/PaginaIntegridade";
 import PaginaProdutosServicos from "./components/PaginaProdutosServicos";
 import SimuladorHomeFrota from "./components/SimuladorHomeFrota";
+import ModuloPneusGestao from "./components/ModuloPneusGestao";
 import RodaPe from "./components/RodaPe";
 import ModalVeiculoCompleto from "./components/ModalVeiculoCompleto";
 import ModalAbastecimentoCompleto from "./components/ModalAbastecimentoCompleto";
@@ -117,6 +118,7 @@ const ACOES_OPERACAO = [
   { id: "devolucao", label: "Devolução e Vistoria", relatorio: "R08" },
   { id: "combustivel", label: "Abastecimento", relatorio: "R15" },
   { id: "troca-oleo", label: "Troca de Óleo", relatorio: "R09" },
+  { id: "pneus", label: "Gestão de Pneus", relatorio: "R09", destaque: true },
   { id: "manutencao", label: "Manutenção", relatorio: "R10" },
   { id: "despesas", label: "Despesas", relatorio: "R10" },
   { id: "disponibilidade", label: "Frota", relatorio: "R09" },
@@ -134,7 +136,7 @@ const MENU_LATERAL = [
   { id: "troca-oleo", label: "Troca de Óleo", relatorio: "R09", resumo: "Controle de óleo com alerta de vencimento por data e por KM rodado." },
   { id: "manutencao", label: "Manutenção", relatorio: "R10", resumo: "Bateria, pneus, revisão com mão de obra, seguro, IPVA, licenciamento e pedágio." },
   { id: "despesas", label: "Despesas", relatorio: "R10", resumo: "Consolidado de despesas totais e por veículo." },
-  { id: "pneus", label: "Pneus", relatorio: "R09", resumo: "Trocas de pneus, eixos e quilometragem por veículo." },
+  { id: "pneus", label: "Gestão de Pneus", relatorio: "R09", resumo: "Vida útil, posições, rodízio, recapagem e CPK integrados aos custos." },
   { id: "depreciacao", label: "Depreciação", relatorio: "R12", resumo: "Cálculo, edição, exclusão e histórico de depreciação da frota." },
   { id: "checklist", label: "Checklist", relatorio: "R08", resumo: "Inspeções pré-viagem e pendências de segurança." },
   { id: "documentacao", label: "Documentação", relatorio: "R06", resumo: "Licenciamento, seguros, CRLV e vencimentos." },
@@ -2101,6 +2103,40 @@ function AppConteudo() {
     if (moduloAtivo === "bi" && podeRelatorios) {
       return <DashboardBIInterativo dadosFrota={frotaBase} empresaId={empresaAtual.id} empresaNome={empresaAtual.nome} moeda={moeda} taxaEur={taxaEur} veiculoSelecionadoId={veiculoSelecionadoId} onSelecionarVeiculo={setVeiculoSelecionadoId} onVoltarOperacao={() => setModuloAtivo("veiculos")} />;
     }
+    if (moduloAtivo === "pneus") {
+      return (
+        <ModuloPneusGestao
+          veiculos={veiculosEmpresa}
+          pneusFinanceiro={pneusFiltrados}
+          empresaId={empresaEfetivaId}
+          moeda={moeda}
+          taxaEur={taxaEur}
+          onNotificar={notificar}
+          onRegistrarCompraFinanceira={({ veiculoId, data, marca, medida, posicao, valorTotal }) => {
+            const idCompra = Date.now();
+            const vId = Number(veiculoId || veiculosEmpresa[0]?.id || 1);
+            setFrotaBase((prev) => ({
+              ...prev,
+              pneus: [
+                {
+                  id: idCompra,
+                  empresaId: empresaEfetivaId,
+                  veiculoId: vId,
+                  data,
+                  marca,
+                  medida,
+                  posicao,
+                  kmTroca: Number(mapaVeiculos[vId]?.kmAtual || 0),
+                  valorTotal: Number(valorTotal || 0),
+                },
+                ...(prev.pneus || []),
+              ],
+            }));
+            return idCompra;
+          }}
+        />
+      );
+    }
     if (moduloAtivo === "combustivel") return renderPainelAbastecimento();
     if (moduloAtivo === "troca-oleo") return renderPainelTrocaOleo();
     if (moduloAtivo === "motoristas" || moduloAtivo === "solicitacoes") return renderPainelMotoristasESolicitacoes();
@@ -2325,7 +2361,14 @@ function AppConteudo() {
               </div>
               <div className="operacao-botoes">
                 {acoesOperacaoVisiveis.map((acao) => (
-                  <button key={acao.id} type="button" className={moduloAtivo === acao.id ? "ativo" : ""} onClick={(e) => handleAcaoOperacao(acao, e)}>{acao.label}</button>
+                  <button
+                    key={acao.id}
+                    type="button"
+                    className={`${moduloAtivo === acao.id ? "ativo" : ""} ${acao.destaque ? "destaque-pneus" : ""}`.trim()}
+                    onClick={(e) => handleAcaoOperacao(acao, e)}
+                  >
+                    {acao.label}
+                  </button>
                 ))}
               </div>
             </section>
@@ -2334,7 +2377,15 @@ function AppConteudo() {
                 <div className="painel-lateral-titulo">Painel da Empresa</div>
                 <ul>
                   {menuLateralVisivel.map((item) => (
-                    <li key={item.id}><button type="button" className={moduloAtivo === item.id ? "ativo" : ""} onClick={(e) => handleMenuLateral(item, e)}><span>{item.label}</span><span>›</span></button></li>
+                    <li key={item.id}>
+                      <button
+                        type="button"
+                        className={`${moduloAtivo === item.id ? "ativo" : ""} ${item.id === "pneus" ? "destaque-pneus" : ""}`.trim()}
+                        onClick={(e) => handleMenuLateral(item, e)}
+                      >
+                        <span>{item.label}</span><span>›</span>
+                      </button>
+                    </li>
                   ))}
                 </ul>
                 {podeRelatorios && <button type="button" className="abrir-relatorio-lateral" onClick={() => handleAbrirRelatorioDoDashboard(moduloMeta.relatorio)}>Abrir {moduloMeta.relatorio} em Relatórios</button>}
